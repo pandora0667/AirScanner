@@ -589,7 +589,10 @@ table.data.legend-table td:not(:first-child) {
   white-space: nowrap;
 }
 
+/* The legend and up to four buttons: they take two rows whenever one is too short. */
 .survey-bar.bottom {
+  flex-wrap: wrap;
+  row-gap: 8px;
   border-top: 1px solid var(--border);
   border-bottom: 0;
 }
@@ -759,11 +762,6 @@ table.data.legend-table td:not(:first-child) {
 }
 
 @container survey-main (max-width: 690px) {
-  .survey-bar.bottom {
-    flex-wrap: wrap;
-    row-gap: 8px;
-  }
-
   .survey-plan-actions > .hint {
     display: none;
   }
