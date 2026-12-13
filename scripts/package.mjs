@@ -41,7 +41,9 @@ if (identity.kind === 'development') {
 }
 
 const builder = join(root, 'node_modules', '.bin', 'electron-builder')
-const result = spawnSync(builder, ['--mac', ...process.argv.slice(2), ...overrides], { cwd: root, stdio: 'inherit' })
+// Never published from here: on a build server electron-builder would otherwise upload to
+// a GitHub release by itself when it sees a tag. The release workflow does that.
+const result = spawnSync(builder, ['--mac', '--publish', 'never', ...process.argv.slice(2), ...overrides], { cwd: root, stdio: 'inherit' })
 if (result.error) {
   console.error(`[package] ${result.error.message}`)
   process.exit(1)

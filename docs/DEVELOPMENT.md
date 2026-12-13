@@ -131,13 +131,37 @@ Apple에 보내지 않습니다.
 
 ### 새 버전 배포
 
-1. `package.json`의 `version`을 올리고 커밋·푸시합니다.
-2. `npm run package`로 서명·공증된 DMG와 ZIP을 만듭니다(`dist/`).
-3. GitHub 릴리스를 올립니다:
-   `gh release create v<버전> dist/AirScanner-<버전>-arm64.dmg dist/AirScanner-<버전>-arm64-mac.zip --title "AirScanner <버전>" --notes "…"`
-4. Homebrew 저장소([pandora0667/homebrew-tap](https://github.com/pandora0667/homebrew-tap))의
-   `Casks/airscanner.rb`에서 `version`과 `sha256`(`shasum -a 256 dist/AirScanner-<버전>-arm64.dmg`)을 바꿔
-   커밋·푸시합니다. `brew style`과 `brew audit --cask --online`으로 확인할 수 있습니다.
+명령 하나로 시작합니다. 나머지는 GitHub Actions(`.github/workflows/release.yml`)가 합니다.
+
+```sh
+npm run release -- patch    # 1.0.0 → 1.0.1 (minor, major, 또는 1.2.0 같은 버전도 가능)
+```
+
+이 명령은 `package.json`의 버전을 올려 커밋하고, `v1.0.1` 태그를 붙여 푸시합니다(작업 폴더가 깨끗하고
+`main`이 GitHub과 같아야 합니다). 태그가 올라가면 GitHub의 Mac에서 다음이 차례로 실행됩니다.
+
+1. 타입 검사와 테스트
+2. 빌드, Developer ID 서명, Apple 공증
+3. Gatekeeper 확인("Notarized Developer ID"가 아니면 중단)
+4. GitHub 릴리스 생성과 DMG·ZIP 첨부(릴리스 노트는 설치 안내 + 커밋에서 자동 생성)
+5. Homebrew 저장소([pandora0667/homebrew-tap](https://github.com/pandora0667/homebrew-tap))의
+   `Casks/airscanner.rb`에 새 버전과 체크섬 반영
+
+진행 상황은 저장소의 Actions 탭에서 봅니다. GitHub에서 Actions → Release → "Run workflow"로 직접 실행하면
+예행연습만 합니다: 공증까지 해 보고 결과물을 워크플로 아티팩트로 남길 뿐, 릴리스와 Homebrew는 건드리지 않습니다.
+
+워크플로가 쓰는 비밀 값(저장소 Settings → Secrets and variables → Actions):
+
+| 이름 | 내용 |
+|---|---|
+| `MACOS_CERTIFICATE_P12` | Developer ID Application 인증서와 개인 키(.p12)를 base64로 |
+| `MACOS_CERTIFICATE_PASSWORD` | 그 .p12의 암호 |
+| `APPLE_API_KEY_P8` | 공증용 App Store Connect API 키(.p8) 내용 |
+| `APPLE_API_KEY_ID`, `APPLE_API_ISSUER` | 그 키의 ID와 Issuer ID |
+| `TAP_DEPLOY_KEY` | `homebrew-tap` 저장소에만 쓸 수 있는 SSH 배포 키 |
+
+인증서를 갱신하거나 API 키를 바꾸면 해당 값을 `gh secret set <이름>`으로 다시 넣습니다. 이 Mac에서 직접
+만들려면 전처럼 `npm run package` 뒤에 `gh release create`와 cask 수정을 손으로 하면 됩니다.
 
 Homebrew는 공식 저장소가 아닌 tap의 cask를 "신뢰"해야 읽습니다. `brew install --cask pandora0667/tap/airscanner`처럼
 전체 이름으로 설치하면 그 과정에서 신뢰가 등록되므로 사용자는 따로 할 일이 없습니다(`brew info`·`brew audit`으로

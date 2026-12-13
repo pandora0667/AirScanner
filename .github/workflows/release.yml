@@ -1,0 +1,180 @@
+# Releases AirScanner. Pushing a version tag (v1.2.3) builds the app on a GitHub Mac,
+# signs it with the Developer ID certificate, has Apple notarize it, publishes the GitHub
+# release with the disk image and the zip, and points the Homebrew cask at it.
+#
+# Started by hand (Actions → Release → Run workflow) it only rehearses: everything up to
+# and including notarization, with the result kept as a workflow artifact. Nothing is
+# published and the cask is not touched.
+#
+# Secrets it needs (Settings → Secrets and variables → Actions):
+#   MACOS_CERTIFICATE_P12        the Developer ID Application certificate with its key, base64
+#   MACOS_CERTIFICATE_PASSWORD   the password of that .p12
+#   APPLE_API_KEY_P8             the App Store Connect API key (.p8) used for notarization
+#   APPLE_API_KEY_ID             its key ID
+#   APPLE_API_ISSUER             its issuer ID
+#   TAP_DEPLOY_KEY               SSH key that may write to <owner>/homebrew-tap
+
+name: Release
+
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    env:
+      PUBLISH: ${{ github.ref_type == 'tag' }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Version
+        id: version
+        run: |
+          version=$(node -p "require('./package.json').version")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "AirScanner $version (publish: $PUBLISH)"
+          if [ "$PUBLISH" = true ] && [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::The tag is $GITHUB_REF_NAME but package.json says $version. Release with: npm run release -- patch"
+            exit 1
+          fi
+
+      - run: npm ci
+
+      - run: npm run typecheck
+
+      - run: npm test
+
+      - name: Signing certificate
+        env:
+          P12_BASE64: ${{ secrets.MACOS_CERTIFICATE_P12 }}
+          P12_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+        run: |
+          # A keychain of its own, gone with the runner: the key never touches another.
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          keychain_password=$(openssl rand -base64 24)
+          printf '%s' "$P12_BASE64" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+          security create-keychain -p "$keychain_password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$keychain_password" "$keychain"
+          security import "$RUNNER_TEMP/certificate.p12" -P "$P12_PASSWORD" -f pkcs12 -k "$keychain" -T /usr/bin/codesign
+          rm -f "$RUNNER_TEMP/certificate.p12"
+          # Apple's intermediate, without which the certificate is listed but not valid.
+          intermediate="$(xcode-select -p)/../SharedFrameworks/DVTFoundation.framework/Versions/A/Resources/DeveloperIDCA-G2.cer"
+          if [ ! -f "$intermediate" ]; then
+            intermediate="$RUNNER_TEMP/DeveloperIDG2CA.cer"
+            curl -fsSL -o "$intermediate" https://www.apple.com/certificateauthority/DeveloperIDG2CA.cer
+          fi
+          security import "$intermediate" -k "$keychain"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$keychain_password" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          if ! security find-identity -v -p codesigning "$keychain" | grep -q '"Developer ID Application:'; then
+            echo "::error::No valid Developer ID Application certificate came out of MACOS_CERTIFICATE_P12"
+            exit 1
+          fi
+
+      - name: Notarization key
+        env:
+          API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+        run: |
+          key="$RUNNER_TEMP/AuthKey.p8"
+          printf '%s\n' "$API_KEY_P8" > "$key"
+          chmod 600 "$key"
+          echo "APPLE_API_KEY=$key" >> "$GITHUB_ENV"
+
+      - name: Package, sign and notarize
+        env:
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+        run: npm run package
+
+      - name: Check what Gatekeeper says
+        run: |
+          app="dist/mac-arm64/AirScanner.app"
+          codesign --verify --deep --strict "$app"
+          xcrun stapler validate "$app"
+          spctl -a -vv "$app" 2>&1 | tee "$RUNNER_TEMP/spctl.txt"
+          grep -q "source=Notarized Developer ID" "$RUNNER_TEMP/spctl.txt"
+          ls -l dist/*.dmg dist/*-mac.zip
+
+      - name: Keep the build (rehearsal)
+        if: env.PUBLISH != 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: AirScanner-${{ steps.version.outputs.version }}-rehearsal
+          path: |
+            dist/*.dmg
+            dist/*-mac.zip
+          retention-days: 3
+
+      - name: Publish the GitHub release
+        if: env.PUBLISH == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          dmg="dist/AirScanner-$VERSION-arm64.dmg"
+          zip="dist/AirScanner-$VERSION-arm64-mac.zip"
+          cat > "$RUNNER_TEMP/notes.md" <<NOTES
+          ## 설치
+
+          \`\`\`sh
+          brew install --cask ${GITHUB_REPOSITORY_OWNER}/tap/airscanner
+          \`\`\`
+
+          또는 아래의 \`AirScanner-$VERSION-arm64.dmg\`를 내려받아 \`AirScanner.app\`을 응용 프로그램 폴더로 옮기세요.
+          Apple silicon Mac, macOS 13 이상. Developer ID로 서명하고 Apple의 공증을 받았습니다.
+
+          NOTES
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            # A release made by hand in the browser: it gets the files.
+            gh release upload "$GITHUB_REF_NAME" "$dmg" "$zip" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" "$dmg" "$zip" --verify-tag --title "AirScanner $VERSION" --notes-file "$RUNNER_TEMP/notes.md" --generate-notes
+          fi
+
+      - name: Check out the Homebrew tap
+        if: env.PUBLISH == 'true'
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ github.repository_owner }}/homebrew-tap
+          ssh-key: ${{ secrets.TAP_DEPLOY_KEY }}
+          path: tap
+
+      - name: Point the cask at this release
+        if: env.PUBLISH == 'true'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          sha=$(shasum -a 256 "dist/AirScanner-$VERSION-arm64.dmg" | awk '{print $1}')
+          cd tap
+          sed -i '' -E "s/^  version \".*\"/  version \"$VERSION\"/; s/^  sha256 \".*\"/  sha256 \"$sha\"/" Casks/airscanner.rb
+          grep -q "version \"$VERSION\"" Casks/airscanner.rb && grep -q "sha256 \"$sha\"" Casks/airscanner.rb
+          if git diff --quiet; then
+            echo "The cask already names $VERSION"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "airscanner $VERSION"
+          git push
+
+      - name: Remove the signing keychain
+        if: always()
+        run: |
+          security delete-keychain "$RUNNER_TEMP/signing.keychain-db" 2> /dev/null || true
+          rm -f "$RUNNER_TEMP/AuthKey.p8"

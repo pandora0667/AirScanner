@@ -19,6 +19,7 @@
     "test": "vitest run",
     "package": "npm run build && npm run build:widget && node scripts/package.mjs",
     "package:dir": "npm run build && npm run build:widget && node scripts/package.mjs --dir",
+    "release": "node scripts/release.mjs",
     "build:icon": "node scripts/build-icon.mjs",
     "build:widget": "node scripts/build-widget.mjs",
     "widget:preview": "node scripts/build-widget.mjs --preview",
