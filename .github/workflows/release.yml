@@ -74,12 +74,14 @@ jobs:
           security import "$RUNNER_TEMP/certificate.p12" -P "$P12_PASSWORD" -f pkcs12 -k "$keychain" -T /usr/bin/codesign
           rm -f "$RUNNER_TEMP/certificate.p12"
           # Apple's intermediate, without which the certificate is listed but not valid.
+          # The .p12 may bring it along, and importing it twice is refused: that is fine,
+          # the check below is what decides.
           intermediate="$(xcode-select -p)/../SharedFrameworks/DVTFoundation.framework/Versions/A/Resources/DeveloperIDCA-G2.cer"
           if [ ! -f "$intermediate" ]; then
             intermediate="$RUNNER_TEMP/DeveloperIDG2CA.cer"
             curl -fsSL -o "$intermediate" https://www.apple.com/certificateauthority/DeveloperIDG2CA.cer
           fi
-          security import "$intermediate" -k "$keychain"
+          security import "$intermediate" -k "$keychain" 2> /dev/null || true
           security set-key-partition-list -S apple-tool:,apple: -s -k "$keychain_password" "$keychain" > /dev/null
           security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
           if ! security find-identity -v -p codesigning "$keychain" | grep -q '"Developer ID Application:'; then
