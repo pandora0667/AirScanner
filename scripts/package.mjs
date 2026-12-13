@@ -4,6 +4,11 @@
 //   node scripts/package.mjs           the disk image and the zip (npm run package)
 //   node scripts/package.mjs --dir     only the app, in dist/mac-arm64 (npm run package:dir)
 //
+// A release build (the first form) is also notarized when electron-builder finds the
+// credentials for it: APPLE_KEYCHAIN_PROFILE, or APPLE_API_KEY with its ID and issuer,
+// in the environment or in electron-builder.env (a local file, not committed). A --dir
+// build is for trying the app on this Mac and is never sent to Apple.
+//
 // package.json says "ad hoc", which is right where there is no certificate. Where there
 // is one (scripts/signing.mjs says which), it is named here, so that the app is signed
 // by the same one as the parts the build scripts signed before it.
@@ -27,7 +32,10 @@ if (identity.kind !== 'ad-hoc') {
   if (identity.kind === 'development') overrides.push('-c.mac.type=development', '-c.mac.timestamp=none')
 }
 
-console.log(`[package] signing with: ${describeIdentity(identity)}`)
+const local = process.argv.includes('--dir')
+if (local) overrides.push('-c.mac.notarize=false')
+
+console.log(`[package] signing with: ${describeIdentity(identity)}${local ? ' (a local build: not notarized)' : ''}`)
 if (identity.kind === 'development') {
   console.log('[package] a development certificate: this build keeps its identity across rebuilds, but other Macs will not open it')
 }

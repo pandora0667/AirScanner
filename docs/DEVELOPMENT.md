@@ -28,7 +28,7 @@ DMG·ZIP 제작용, `~/Library/Caches/electron-builder`)를 내려받고, Electr
 | `npm run build` / `npm start` | 프로덕션 번들 빌드 / 빌드한 번들 실행 |
 | `npm test` | 단위 테스트(vitest) |
 | `npm run typecheck` | 타입 검사 |
-| `npm run package` | `dist/`에 DMG·ZIP 생성 (`package:dir`는 앱 번들만) |
+| `npm run package` | 배포용 빌드: `dist/`에 DMG·ZIP 생성. 자격 증명이 있으면 공증까지 (`package:dir`는 앱 번들만 만들고 공증하지 않음) |
 | `npm run build:helper` | 개발 실행용 Swift 도우미 빌드(소스가 바뀐 경우에만 다시 빌드). 패키징한 앱에는 들어가지 않음 |
 | `npm run build:wifi` | Wi-Fi(CoreWLAN·위치 서비스)를 앱 프로세스 안에서 다루는 네이티브 모듈 빌드(`resources/native/wifi.node`). `dev`·`build`·`package`가 자동으로 실행 |
 | `npm run build:native` | 이웃(ARP) 표를 읽는 네이티브 모듈 빌드(`resources/native/neighbors.node`). `dev`·`build`·`package`가 자동으로 실행 |
@@ -110,11 +110,24 @@ DMG·ZIP 제작용, `~/Library/Caches/electron-builder`)를 내려받고, Electr
 표시). 개발자 사이트(Certificates → Add → Developer ID Application)에 CSR을 올리는 방법은 됐습니다. Add
 화면은 목록 화면의 "Add new certificate" 링크로 들어가야 인증서 종류가 나옵니다.
 
-배포까지 남은 것:
+### 공증
 
-- 공증: electron-builder는 `APPLE_API_KEY`·`APPLE_API_KEY_ID`·`APPLE_API_ISSUER`(App Store Connect API 키)나
-  `APPLE_ID`·`APPLE_APP_SPECIFIC_PASSWORD`·`APPLE_TEAM_ID`가 환경에 있으면 서명 뒤에 공증까지 합니다.
-- 배포 전에 Electron fuses(`runAsNode` 등)를 끄는 것이 좋습니다.
+`npm run package`(DMG·ZIP을 만드는 배포용 빌드)는 공증 자격 증명이 있으면 서명 뒤에 앱을 Apple에 보내
+공증을 받고 그 결과를 앱에 붙입니다(staple). `npm run package:dir`은 이 Mac에서 써 보기 위한 빌드라서
+Apple에 보내지 않습니다.
+
+자격 증명은 저장소에 두지 않습니다. 한 번만 설정하면 됩니다.
+
+1. App Store Connect → 사용자 및 액세스 → 통합 → App Store Connect API에서 팀 키를 만듭니다(역할은
+   "제품 개발"이면 충분). 키 파일(`.p8`)은 한 번만 내려받을 수 있으므로 안전한 곳에 둡니다.
+2. 키체인에 저장합니다:
+   `xcrun notarytool store-credentials airscanner-notary --key <AuthKey_….p8> --key-id <키 ID> --issuer <Issuer ID>`
+3. 저장소 폴더에 `electron-builder.env` 파일을 만들고 `APPLE_KEYCHAIN_PROFILE=airscanner-notary`라고 적습니다.
+   이 파일은 `.gitignore`에 들어 있습니다. electron-builder가 패키징할 때 읽습니다.
+
+환경 변수 `APPLE_API_KEY`·`APPLE_API_KEY_ID`·`APPLE_API_ISSUER`를 직접 주는 방법도 됩니다(CI 등).
+
+그 밖에: 배포 전에 Electron fuses(`runAsNode` 등)를 끄는 것이 좋습니다(아직 하지 않음).
 
 개발용 도우미는 자신을 실행한 프로그램이 AirScanner인지 확인하지 않습니다(위치 권한을 받은
 도우미를 같은 사용자의 다른 프로그램이 실행하면 Wi-Fi 이름을 읽을 수 있음). 패키징한 앱은 도우미를

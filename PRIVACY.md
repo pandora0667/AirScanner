@@ -37,7 +37,7 @@ AirScanner는 Mac에 내장된 Wi-Fi로 주변 무선 네트워크를 분석하�
 
 ## 문의
 
-<!-- 배포 전에 연락처(이메일 또는 웹 주소)를 넣으세요. -->
+이 방침이나 앱의 개인정보 처리에 대해 궁금한 점은 <contact@nangman.cloud>로 보내 주세요.
 
 ---
 
@@ -82,4 +82,4 @@ the app, remove the folder `~/Library/Application Support/AirScanner`.
 
 ## Contact
 
-<!-- Add a contact (email or web address) before publishing. -->
+Questions about this policy or how the app handles your data: <contact@nangman.cloud>.

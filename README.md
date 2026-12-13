@@ -35,9 +35,19 @@ Mac에 내장된 Wi-Fi만으로 주변 무선 환경을 분석하는 macOS용 Wi
 - Apple silicon Mac, macOS 13 이상(위젯은 macOS 14 이상)
 - macOS 권한: 네트워크 이름을 보려면 **위치 서비스**, 기기 탐색에는 **로컬 네트워크** 접근이 필요합니다. AirScanner는 위치를 읽거나 저장하지 않습니다(macOS가 Wi-Fi 이름을 위치 권한이 있는 앱에만 알려 주기 때문에 필요한 권한입니다).
 
-## 시작하기
+## 설치
 
-아직 배포용 설치 파일은 없어서 소스에서 빌드해야 합니다. Node.js 22 이상과 Xcode Command Line Tools가 필요합니다.
+Homebrew로 설치합니다.
+
+```sh
+brew install --cask pandora0667/tap/airscanner
+```
+
+또는 [릴리스 페이지](https://github.com/pandora0667/AirScanner/releases/latest)에서 DMG 파일을 내려받아 `AirScanner.app`을 응용 프로그램 폴더로 옮기면 됩니다. 앱은 Apple의 공증을 받았습니다.
+
+## 소스에서 빌드
+
+Node.js 22 이상과 Xcode Command Line Tools가 필요합니다.
 
 ```sh
 git clone https://github.com/pandora0667/AirScanner.git

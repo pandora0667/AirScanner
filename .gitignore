@@ -8,3 +8,5 @@ resources/oui.json
 *.log
 *.tsbuildinfo
 resources/widget/
+# Local packaging settings (which notarization credentials to use); never committed
+electron-builder.env
