@@ -3,8 +3,8 @@
 # release with the disk image and the zip, and points the Homebrew cask at it.
 #
 # Started by hand (Actions → Release → Run workflow) it only rehearses: everything up to
-# and including notarization, with the result kept as a workflow artifact. Nothing is
-# published and the cask is not touched.
+# and including notarization, with the result kept as a workflow artifact, and the change
+# to the cask prepared but not pushed. Nothing is published.
 #
 # Secrets it needs (Settings → Secrets and variables → Actions):
 #   MACOS_CERTIFICATE_P12        the Developer ID Application certificate with its key, base64
@@ -150,7 +150,6 @@ jobs:
           fi
 
       - name: Check out the Homebrew tap
-        if: env.PUBLISH == 'true'
         uses: actions/checkout@v7
         with:
           repository: ${{ github.repository_owner }}/homebrew-tap
@@ -158,7 +157,6 @@ jobs:
           path: tap
 
       - name: Point the cask at this release
-        if: env.PUBLISH == 'true'
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
@@ -173,7 +171,14 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -am "airscanner $VERSION"
-          git push
+          if [ "$PUBLISH" = true ]; then
+            git push
+          else
+            # A rehearsal goes as far as asking the tap whether the push would be taken.
+            git --no-pager show --stat --format='%s' HEAD
+            git push --dry-run
+            echo "Rehearsal: the cask was left as it is."
+          fi
 
       - name: Remove the signing keychain
         if: always()
