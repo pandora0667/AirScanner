@@ -129,6 +129,20 @@ Apple에 보내지 않습니다.
 
 그 밖에: 배포 전에 Electron fuses(`runAsNode` 등)를 끄는 것이 좋습니다(아직 하지 않음).
 
+### 새 버전 배포
+
+1. `package.json`의 `version`을 올리고 커밋·푸시합니다.
+2. `npm run package`로 서명·공증된 DMG와 ZIP을 만듭니다(`dist/`).
+3. GitHub 릴리스를 올립니다:
+   `gh release create v<버전> dist/AirScanner-<버전>-arm64.dmg dist/AirScanner-<버전>-arm64-mac.zip --title "AirScanner <버전>" --notes "…"`
+4. Homebrew 저장소([pandora0667/homebrew-tap](https://github.com/pandora0667/homebrew-tap))의
+   `Casks/airscanner.rb`에서 `version`과 `sha256`(`shasum -a 256 dist/AirScanner-<버전>-arm64.dmg`)을 바꿔
+   커밋·푸시합니다. `brew style`과 `brew audit --cask --online`으로 확인할 수 있습니다.
+
+Homebrew는 공식 저장소가 아닌 tap의 cask를 "신뢰"해야 읽습니다. `brew install --cask pandora0667/tap/airscanner`처럼
+전체 이름으로 설치하면 그 과정에서 신뢰가 등록되므로 사용자는 따로 할 일이 없습니다(`brew info`·`brew audit`으로
+먼저 보려면 `brew trust --cask pandora0667/tap/airscanner`가 필요).
+
 개발용 도우미는 자신을 실행한 프로그램이 AirScanner인지 확인하지 않습니다(위치 권한을 받은
 도우미를 같은 사용자의 다른 프로그램이 실행하면 Wi-Fi 이름을 읽을 수 있음). 패키징한 앱은 도우미를
 쓰지 않으므로 해당하지 않습니다.
