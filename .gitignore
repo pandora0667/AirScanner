@@ -1,0 +1,10 @@
+node_modules/
+out/
+dist/
+resources/helper/
+resources/native/
+resources/oui.json
+.DS_Store
+*.log
+*.tsbuildinfo
+resources/widget/

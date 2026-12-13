@@ -1,0 +1,2 @@
+"NSLocationUsageDescription" = "macOS는 위치 서비스 권한이 있는 앱에만 Wi-Fi 네트워크 이름(SSID)과 BSSID를 제공합니다. AirScanner는 사용자의 위치를 읽거나 저장하지 않습니다.";
+"NSLocationWhenInUseUsageDescription" = "macOS는 위치 서비스 권한이 있는 앱에만 Wi-Fi 네트워크 이름(SSID)과 BSSID를 제공합니다. AirScanner는 사용자의 위치를 읽거나 저장하지 않습니다.";

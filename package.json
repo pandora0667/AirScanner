@@ -1,0 +1,109 @@
+{
+  "name": "airscanner",
+  "productName": "AirScanner",
+  "version": "1.0.0",
+  "description": "Wi-Fi analyzer for macOS that uses only the Mac's built-in Wi-Fi hardware.",
+  "private": true,
+  "main": "./out/main/index.js",
+  "scripts": {
+    "build:helper": "node scripts/build-helper.mjs",
+    "build:oui": "node scripts/build-oui.mjs",
+    "build:native": "node scripts/build-neighbors.mjs",
+    "build:wifi": "node scripts/build-wifi.mjs",
+    "predev": "npm run build:helper && npm run build:native && npm run build:wifi && npm run build:oui",
+    "dev": "electron-vite dev",
+    "prebuild": "npm run build:helper && npm run build:native && npm run build:wifi && npm run build:oui",
+    "build": "electron-vite build",
+    "start": "electron-vite preview",
+    "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
+    "test": "vitest run",
+    "package": "npm run build && npm run build:widget && node scripts/package.mjs",
+    "package:dir": "npm run build && npm run build:widget && node scripts/package.mjs --dir",
+    "build:icon": "node scripts/build-icon.mjs",
+    "build:widget": "node scripts/build-widget.mjs",
+    "widget:preview": "node scripts/build-widget.mjs --preview",
+    "widget:check": "node scripts/build-widget.mjs --check",
+    "native:check": "node scripts/build-neighbors.mjs --check && node scripts/build-wifi.mjs --check"
+  },
+  "dependencies": {
+    "nodemailer": "^10.6.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zustand": "^5.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0",
+    "electron-vite": "^6.0.0",
+    "oui-data": "^2.1.73",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
+  },
+  "build": {
+    "appId": "com.airscanner.app",
+    "productName": "AirScanner",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "out/main/**/*",
+      "out/preload/**/*",
+      "out/renderer/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "resources/native/neighbors.node",
+        "to": "native/neighbors.node"
+      },
+      {
+        "from": "resources/native/wifi.node",
+        "to": "native/wifi.node"
+      },
+      {
+        "from": "resources/oui.json",
+        "to": "oui.json"
+      },
+      {
+        "from": "resources/mac",
+        "to": "."
+      }
+    ],
+    "mac": {
+      "category": "public.app-category.utilities",
+      "target": [
+        "dmg",
+        "zip"
+      ],
+      "icon": "resources/icon.png",
+      "darkModeSupport": true,
+      "extendInfo": {
+        "NSLocalNetworkUsageDescription": "AirScanner uses the local network to list the devices connected to your network and to identify your router.",
+        "NSLocationUsageDescription": "macOS only shows Wi-Fi network names (SSID) and BSSIDs to apps with Location Services access. AirScanner never reads or stores your location.",
+        "NSLocationWhenInUseUsageDescription": "macOS only shows Wi-Fi network names (SSID) and BSSIDs to apps with Location Services access. AirScanner never reads or stores your location.",
+        "CFBundleDevelopmentRegion": "en"
+      },
+      "identity": "-",
+      "hardenedRuntime": false,
+      "electronLanguages": [
+        "en",
+        "ko"
+      ]
+    },
+    "beforePack": "scripts/before-pack.cjs",
+    "afterPack": "scripts/after-pack.cjs",
+    "afterSign": "scripts/after-sign.cjs",
+    "extraFiles": [
+      {
+        "from": "resources/widget/AirScannerWidget.appex",
+        "to": "PlugIns/AirScannerWidget.appex"
+      }
+    ]
+  },
+  "author": "AirScanner"
+}

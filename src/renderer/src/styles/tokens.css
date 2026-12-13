@@ -1,0 +1,137 @@
+/* Design tokens. Light values first; dark values under prefers-color-scheme, which the
+   main process drives through nativeTheme (system, light or dark). */
+
+:root {
+  color-scheme: light;
+
+  /* Surfaces and ink */
+  --plane: #f5f5f7;
+  --surface: #ffffff;
+  --surface-inset: #f5f5f7;
+  --surface-raised: #ffffff;
+  --border: rgba(0, 0, 0, 0.1);
+  --border-strong: rgba(0, 0, 0, 0.18);
+  --text: #1d1d1f;
+  --text-2: #6e6e73;
+  --text-3: #8e8e93;
+  --hover: rgba(0, 0, 0, 0.045);
+  --press: rgba(0, 0, 0, 0.08);
+  --sidebar-hover: rgba(0, 0, 0, 0.06);
+  --sidebar-text: #3a3a3c;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 4px 16px rgba(0, 0, 0, 0.06);
+  --shadow-pop: 0 2px 6px rgba(0, 0, 0, 0.08), 0 12px 32px rgba(0, 0, 0, 0.14);
+
+  /* Accent (interface chrome; charts use the series tokens below) */
+  --accent: #0071e3;
+  --accent-text: #0066cc;
+  --on-accent: #ffffff;
+  --accent-soft: color-mix(in srgb, var(--accent) 12%, transparent);
+  --accent-softer: color-mix(in srgb, var(--accent) 7%, transparent);
+
+  /* Chart chrome */
+  --chart-surface: #ffffff;
+  --grid: #e7e7e7;
+  --axis: #c2c2c2;
+  --muted-mark: #b4b4ba;
+
+  /* Categorical series, fixed order (validated; see README) */
+  --series-1: #257de0;
+  --series-2: #f47230;
+  --series-3: #00b894;
+  --series-4: #f2a600;
+  --series-5: #ee7fac;
+  --series-6: #008a17;
+
+  /* Meter track: a lighter step of the fill's ramp */
+  --series-1-track: #cce3fd;
+
+  /* Status: always paired with an icon or label */
+  --good: #0aac23;
+  --warning: #fbb315;
+  --serious: #f18a59;
+  --critical: #dc3c3d;
+  --good-text: #006c10;
+  --warning-text: #8a5a00;
+  --serious-text: #a8470f;
+  --critical-text: #b3261e;
+  --good-soft: rgba(10, 172, 35, 0.12);
+  --warning-soft: rgba(251, 179, 21, 0.18);
+  --serious-soft: rgba(241, 138, 89, 0.16);
+  --critical-soft: rgba(220, 60, 61, 0.12);
+
+  /* Geometry */
+  --radius-s: 6px;
+  --radius-m: 10px;
+  --radius-l: 14px;
+  --row-height: 40px;
+  --sidebar-width: 224px;
+
+  --font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Apple SD Gothic Neo', system-ui, sans-serif;
+  --mono: ui-monospace, 'SF Mono', Menlo, monospace;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+
+    --plane: #161617;
+    --surface: #1c1c1e;
+    --surface-inset: #242426;
+    --surface-raised: #2a2a2d;
+    --border: rgba(255, 255, 255, 0.1);
+    --border-strong: rgba(255, 255, 255, 0.2);
+    --text: #f5f5f7;
+    --text-2: #a1a1a6;
+    --text-3: #77777c;
+    --hover: rgba(255, 255, 255, 0.06);
+    --press: rgba(255, 255, 255, 0.1);
+    --sidebar-hover: rgba(255, 255, 255, 0.08);
+    --sidebar-text: #d6d6db;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 16px rgba(0, 0, 0, 0.24);
+    --shadow-pop: 0 2px 6px rgba(0, 0, 0, 0.4), 0 12px 32px rgba(0, 0, 0, 0.5);
+
+    --accent: #0a84ff;
+    --accent-text: #4aa3ff;
+
+    --chart-surface: #1c1c1e;
+    --grid: #303030;
+    --axis: #474747;
+    --muted-mark: #5c5c62;
+
+    --series-1: #338ced;
+    --series-2: #e76624;
+    --series-3: #00a888;
+    --series-4: #d28e05;
+    --series-5: #e24d8b;
+    --series-6: #0aac23;
+    --series-1-track: #0f3a70;
+
+    --good-text: #53c556;
+    --warning-text: #fbb315;
+    --serious-text: #f18a59;
+    --critical-text: #ff6b6b;
+    --good-soft: rgba(10, 172, 35, 0.18);
+    --warning-soft: rgba(251, 179, 21, 0.16);
+    --serious-soft: rgba(241, 138, 89, 0.16);
+    --critical-soft: rgba(220, 60, 61, 0.2);
+  }
+}
+
+/* Accent choices */
+:root[data-accent='purple'] { --accent: #8944ab; --accent-text: #7d3c9c; }
+:root[data-accent='pink'] { --accent: #d1336b; --accent-text: #c02a5f; }
+:root[data-accent='orange'] { --accent: #c2570c; --accent-text: #b04e0a; }
+:root[data-accent='green'] { --accent: #1e7e34; --accent-text: #1b7430; }
+:root[data-accent='graphite'] { --accent: #5b5b60; --accent-text: #48484d; }
+
+@media (prefers-color-scheme: dark) {
+  :root[data-accent='purple'] { --accent: #bf5af2; --accent-text: #cf85f5; --on-accent: #1d1d1f; }
+  :root[data-accent='pink'] { --accent: #ff5c93; --accent-text: #ff7ea9; --on-accent: #1d1d1f; }
+  :root[data-accent='orange'] { --accent: #ff9f0a; --accent-text: #ffb340; --on-accent: #1d1d1f; }
+  :root[data-accent='green'] { --accent: #30d158; --accent-text: #4cd96e; --on-accent: #1d1d1f; }
+  :root[data-accent='graphite'] { --accent: #98989d; --accent-text: #b4b4b9; --on-accent: #1d1d1f; }
+}
+
+:root[data-density='compact'] {
+  --row-height: 32px;
+}

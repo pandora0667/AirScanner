@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3d8bff"/>
+      <stop offset="1" stop-color="#0b3fb8"/>
+    </linearGradient>
+    <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.22"/>
+      <stop offset="0.55" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <clipPath id="shape"><rect x="100" y="100" width="824" height="824" rx="186"/></clipPath>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="186" fill="url(#bg)"/>
+  <g clip-path="url(#shape)">
+    <rect x="100" y="100" width="824" height="824" fill="url(#sheen)"/>
+    <!-- Faint spectrum bars along the bottom: the "analyzer" half of the idea. -->
+    <g fill="#ffffff" opacity="0.16">
+      <rect x="196" y="770" width="46" height="154" rx="10"/>
+      <rect x="282" y="716" width="46" height="208" rx="10"/>
+      <rect x="368" y="752" width="46" height="172" rx="10"/>
+      <rect x="610" y="738" width="46" height="186" rx="10"/>
+      <rect x="696" y="700" width="46" height="224" rx="10"/>
+      <rect x="782" y="776" width="46" height="148" rx="10"/>
+    </g>
+  </g>
+  <!-- Wi-Fi fan -->
+  <g fill="none" stroke="#ffffff" stroke-width="62" stroke-linecap="round">
+    <path d="M254 452 A365 365 0 0 1 770 452" opacity="0.72"/>
+    <path d="M336 540 A249 249 0 0 1 688 540" opacity="0.88"/>
+    <path d="M420 626 A130 130 0 0 1 604 626"/>
+  </g>
+  <circle cx="512" cy="716" r="50" fill="#ffffff"/>
+</svg>

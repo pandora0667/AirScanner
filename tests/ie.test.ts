@@ -1,0 +1,84 @@
+import { describe, expect, it } from 'vitest'
+import { decodeBase64, estimateMaxRate, parseInformationElements } from '@shared/ie'
+import { elements, rsn, toBase64, WPA1, WPS } from './helpers'
+
+// HT capabilities: 40 MHz + short GI on both widths, two spatial streams.
+const HT: [number, number[]] = [45, [0x62, 0x00, 0x03, 0xff, 0xff, 0x00, 0x00, ...new Array(19).fill(0)]]
+// VHT capabilities: short GI at 80 MHz, MCS 0–9 on two streams (Tx map 0xfffa).
+const VHT: [number, number[]] = [191, [0x20, 0, 0, 0, 0xfa, 0xff, 0, 0, 0xfa, 0xff, 0, 0]]
+// HE capabilities: 40/80 and 160 MHz, MCS 0–11 on two streams at both widths.
+const HE: [number, number[]] = [255, [35, 0, 0, 0, 0, 0, 0, 0x0c, ...new Array(10).fill(0), 0xfa, 0xff, 0xfa, 0xff, 0xfa, 0xff, 0xfa, 0xff]]
+// EHT capabilities: 320 MHz, MCS 0–13 on two streams for ≤80, 160 and 320 MHz.
+const EHT: [number, number[]] = [255, [108, 0, 0, 0x02, 0, 0, 0, 0, 0, 0, 0, 0, 0x22, 0x22, 0x22, 0x22, 0x22, 0x22, 0x22, 0x22, 0x22]]
+// EHT operation: 320 MHz centered on channel 31.
+const EHT_OPERATION: [number, number[]] = [255, [106, 0x01, 0, 0, 0, 0, 4, 15, 31]]
+
+describe('parseInformationElements', () => {
+  it('reads legacy rates and ignores membership selectors', () => {
+    const ie = parseInformationElements(elements([1, [0x82, 0x84, 0x8b, 0x96, 0x24, 0x30, 0x48, 0x6c]], [50, [0x0c, 0x12, 0x18, 0x60, 0xff]]))
+    expect(Math.max(...ie.rates)).toBe(54)
+    expect(ie.rates).not.toContain(63.5) // 0xff is the HT PHY selector, not a rate
+    expect(estimateMaxRate(ie, 20)).toEqual({ rateMbps: 54, streams: 1 })
+  })
+
+  it('reads BSS load and country', () => {
+    const ie = parseInformationElements(elements([7, [0x4b, 0x52, 0x20, 1, 13, 20]], [11, [5, 0, 128, 0, 0]]))
+    expect(ie.country).toBe('KR')
+    expect(ie.bssLoad?.stationCount).toBe(5)
+    expect(ie.bssLoad?.utilization).toBeCloseTo(0.502, 2)
+  })
+
+  it('reads RSN suites and management frame protection', () => {
+    const ie = parseInformationElements(elements(rsn([2, 8], { capabilities: 0x80 })))
+    expect(ie.rsn).toEqual({ pairwise: ['CCMP'], akms: ['PSK', 'SAE'], pmfRequired: false, pmfCapable: true })
+    const required = parseInformationElements(elements(rsn([8], { capabilities: 0xc0 })))
+    expect(required.rsn?.pmfRequired).toBe(true)
+  })
+
+  it('recognizes WPA1, WPS and OWE transition vendor elements', () => {
+    const ie = parseInformationElements(elements(WPA1, WPS, [221, [0x50, 0x6f, 0x9a, 0x1c, 1, 2, 3]]))
+    expect(ie.wpa).toEqual({ pairwise: ['TKIP'], akms: ['PSK'] })
+    expect(ie.wps).toBe(true)
+    expect(ie.oweTransition).toBe(true)
+  })
+
+  it('derives streams and rates for each Wi-Fi generation', () => {
+    const n = parseInformationElements(elements(HT))
+    expect(n.ht).toEqual({ streams: 2, width40: true, shortGi: true })
+    expect(estimateMaxRate(n, 40)).toEqual({ rateMbps: 300, streams: 2 })
+    expect(estimateMaxRate(n, 20)).toEqual({ rateMbps: 144.4, streams: 2 })
+
+    const ac = parseInformationElements(elements(HT, VHT))
+    expect(ac.vht).toEqual({ streams: 2, maxMcs: 9, shortGi: true })
+    expect(estimateMaxRate(ac, 80)).toEqual({ rateMbps: 866.6, streams: 2 })
+
+    const ax = parseInformationElements(elements(HT, VHT, HE))
+    expect(ax.he).toEqual({ streams: 2, maxMcs: 11 })
+    expect(estimateMaxRate(ax, 160)).toEqual({ rateMbps: 2402, streams: 2 })
+
+    const be = parseInformationElements(elements(HE, EHT, EHT_OPERATION))
+    expect(be.eht).toEqual({ streams: 2, maxMcs: 13, width320: true })
+    expect(be.ehtOperation).toEqual({ width: 320, centerChannel: 31 })
+    expect(estimateMaxRate(be, 320)).toEqual({ rateMbps: 5764.8, streams: 2 })
+  })
+
+  it('reads the secondary channel position', () => {
+    expect(parseInformationElements(elements([61, [6, 0x05, 0, 0]])).htSecondary).toBe('above')
+    expect(parseInformationElements(elements([61, [6, 0x07, 0, 0]])).htSecondary).toBe('below')
+    expect(parseInformationElements(elements([61, [6, 0x00, 0, 0]])).htSecondary).toBeNull()
+  })
+
+  it('survives truncated and malformed input', () => {
+    const whole = elements(rsn([2]), HT, VHT, HE, EHT)
+    for (let length = 0; length <= whole.length; length++) {
+      expect(() => parseInformationElements(whole.subarray(0, length))).not.toThrow()
+    }
+    expect(parseInformationElements(Uint8Array.from([48, 200, 1, 0])).rsn).toBeNull()
+    expect(estimateMaxRate(parseInformationElements(new Uint8Array()), 20)).toBeNull()
+  })
+
+  it('round-trips base64', () => {
+    const bytes = elements(HT)
+    expect([...decodeBase64(toBase64(bytes))]).toEqual([...bytes])
+  })
+})

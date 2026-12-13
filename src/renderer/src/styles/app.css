@@ -1,0 +1,1423 @@
+/* Layout and shared components. */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  font: 13px/1.45 var(--font);
+  color: var(--text);
+  background: transparent; /* the window's vibrancy shows through the sidebar */
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  cursor: default;
+  overflow: hidden;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Hangul may break between any two syllables by default; keep words whole. */
+:lang(ko) {
+  word-break: keep-all;
+}
+
+body {
+  overflow-wrap: break-word;
+}
+
+p,
+li,
+.hint,
+.row-label small,
+.glossary dd {
+  text-wrap-style: pretty;
+}
+
+.selectable {
+  user-select: text;
+  cursor: text;
+}
+
+.mono {
+  font-family: var(--mono);
+  font-size: 12px;
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+.muted {
+  color: var(--text-2);
+}
+
+.faint {
+  color: var(--text-3);
+}
+
+/* ---------------------------------------------------------------------------------------
+   Shell */
+
+.splash {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  background: var(--plane);
+  color: var(--text-2);
+  -webkit-app-region: drag;
+}
+
+.splash p {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 480px;
+}
+
+.app {
+  display: grid;
+  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+  height: 100%;
+}
+
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 0 10px 10px;
+  border-right: 1px solid var(--border);
+}
+
+.sidebar-top {
+  height: 52px;
+  flex: none;
+  -webkit-app-region: drag;
+}
+
+.sidebar-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.nav-label {
+  padding: 12px 10px 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-3);
+}
+
+.nav-group:first-child .nav-label {
+  padding-top: 0;
+}
+
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 30px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: none;
+  color: var(--sidebar-text);
+  text-align: left;
+}
+
+.nav-item svg {
+  flex: none;
+  color: var(--accent-text);
+}
+
+.nav-item:hover {
+  background: var(--sidebar-hover);
+}
+
+.nav-item.active {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.nav-item.active svg {
+  color: var(--on-accent);
+}
+
+.nav-item span {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nav-count {
+  flex: none;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--critical);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+  text-align: center;
+}
+
+.nav-item.active .nav-count {
+  background: var(--on-accent);
+  color: var(--accent);
+}
+
+.sidebar-footer {
+  flex: none;
+  margin-top: 8px;
+  padding: 10px;
+  border-radius: var(--radius-m);
+  background: var(--sidebar-hover);
+}
+
+.link-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.link-name span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.link-meta {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+.scan-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+.scan-status .label {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--plane);
+}
+
+.page {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  /* One inset for the header, the status banner and the body, so the title starts on
+     the content's left edge and header actions end on its right edge. Past --page-max
+     the inset grows on both sides and the whole column stays centred. */
+  --page-gutter: 24px;
+  --page-max: 100%;
+  --page-inset: max(var(--page-gutter), calc((100% - var(--page-max)) / 2));
+}
+
+/* Card pages stop growing on very wide windows; tables and the heatmap stay fluid. */
+.page[data-width='wide'] {
+  --page-max: 1480px;
+}
+
+/* A table with only a few short columns reads best at a narrower measure. */
+.page[data-width='list'] {
+  --page-max: 1120px;
+}
+
+.page-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: none;
+  min-height: 52px;
+  padding: 10px var(--page-inset);
+  border-bottom: 1px solid transparent;
+  -webkit-app-region: drag;
+}
+
+/* A hairline appears once content has scrolled under the header. */
+.page.scrolled .page-header {
+  border-bottom-color: var(--border);
+}
+
+.page-header > * {
+  -webkit-app-region: no-drag;
+}
+
+.page-title {
+  flex: 1;
+  min-width: 0;
+  -webkit-app-region: drag;
+}
+
+.page-title h1 {
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.page-title p {
+  font-size: 12px;
+  color: var(--text-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.page-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
+.page-actions .select {
+  max-width: 220px;
+  text-overflow: ellipsis;
+}
+
+.page-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 3px var(--page-inset) 24px;
+}
+
+.page-body.flush {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.page-body.flush > .empty {
+  flex: 1;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+/* A wide lead card beside a narrower companion, both the same height. */
+.grid-2.lead {
+  grid-template-columns: minmax(0, 1.7fr) minmax(320px, 1fr);
+  align-items: stretch;
+}
+
+/* The companion card is stretched to the lead card's height: its footnotes go to the
+   bottom so the card is composed top and bottom instead of leaving a hole underneath. */
+.grid-2.lead > .card {
+  display: flex;
+  flex-direction: column;
+}
+
+.grid-2.lead > .card > .card-pad {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
+.grid-2.lead > .card > .card-pad > .notes {
+  margin-top: auto;
+}
+
+/* Two columns of stacked cards that end on a common bottom edge. */
+.grid-2.stacks {
+  align-items: stretch;
+}
+
+.grid-2.stacks > .stack > .card:last-child {
+  flex: 1 0 auto;
+}
+
+@media (max-width: 1180px) {
+  .grid-2.collapse,
+  .grid-2.collapse.lead {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Form and reading pages: their cards are independent, so width goes into more columns
+   rather than wider rows. Children are groups of cards (.stack) in reading order: one
+   column on small windows, then group 1 beside groups 2 and 3, then one group each. */
+.card-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+/* In one column the groups dissolve, so a card that only belongs beside its group when
+   there is room (an empty-state list, say) can fall back to the end of the page. */
+@media (max-width: 1180px) {
+  .card-columns > .stack {
+    display: contents;
+  }
+
+  .card-columns .card.trailing {
+    order: 1;
+  }
+}
+
+@media (min-width: 1181px) {
+  .card-columns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto 1fr;
+  }
+
+  .card-columns > :nth-child(1) {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+  }
+
+  .card-columns > :nth-child(2) {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .card-columns > :nth-child(3) {
+    grid-column: 2;
+    grid-row: 2;
+  }
+}
+
+/* Must follow the two-column block: equal specificity, so the later rule wins. */
+@media (min-width: 1700px) {
+  .card-columns:has(> :nth-child(3)) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: auto;
+  }
+
+  .card-columns:has(> :nth-child(3)) > * {
+    grid-column: auto;
+    grid-row: auto;
+  }
+}
+
+/* ---------------------------------------------------------------------------------------
+   Banner */
+
+.banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: none;
+  margin: 0 var(--page-inset) 12px;
+  padding: 10px 14px;
+  border-radius: var(--radius-m);
+  background: var(--warning-soft);
+  border: 1px solid color-mix(in srgb, var(--warning) 35%, transparent);
+}
+
+.banner.inline {
+  margin: 0 0 12px;
+}
+
+.banner.critical {
+  background: var(--critical-soft);
+  border-color: color-mix(in srgb, var(--critical) 35%, transparent);
+}
+
+.banner svg {
+  flex: none;
+  color: var(--warning-text);
+}
+
+.banner.critical svg {
+  color: var(--critical-text);
+}
+
+.banner-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.banner-text strong {
+  display: block;
+  font-weight: 600;
+}
+
+.banner-text span {
+  display: block;
+  font-size: 12px;
+  color: var(--text-2);
+  /* Two lines of similar length rather than one long line and a stray word. */
+  text-wrap: balance;
+}
+
+/* ---------------------------------------------------------------------------------------
+   Buttons and form controls */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-s);
+  background: var(--surface);
+  white-space: nowrap;
+  transition: background 0.12s;
+}
+
+.btn:hover:not(:disabled) {
+  background: var(--surface-inset);
+}
+
+.btn:active:not(:disabled) {
+  background: var(--press);
+}
+
+.btn:disabled {
+  opacity: 0.45;
+}
+
+.btn.primary {
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 500;
+}
+
+.btn.primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 88%, #000);
+}
+
+.btn.ghost {
+  border-color: transparent;
+  background: none;
+}
+
+.btn.ghost:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.btn.danger {
+  color: var(--critical-text);
+}
+
+.btn.large {
+  height: 36px;
+  padding: 0 18px;
+  font-size: 14px;
+  border-radius: 8px;
+}
+
+.btn.icon {
+  width: 28px;
+  padding: 0;
+}
+
+.btn.icon.small {
+  width: 24px;
+  height: 24px;
+}
+
+.btn.active {
+  background: var(--accent-soft);
+  border-color: transparent;
+  color: var(--accent-text);
+}
+
+.segmented {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 7px;
+  background: var(--press);
+}
+
+.segmented button {
+  height: 24px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+.segmented button:hover {
+  color: var(--text);
+}
+
+.segmented button.on {
+  background: var(--surface-raised);
+  color: var(--text);
+  font-weight: 500;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+}
+
+.input,
+.select {
+  height: 28px;
+  padding: 0 9px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-s);
+  background: var(--surface);
+  min-width: 0;
+}
+
+.input {
+  user-select: text;
+  cursor: text;
+}
+
+.input:focus,
+.select:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
+.input::placeholder {
+  color: var(--text-3);
+}
+
+.select {
+  padding-right: 26px;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238e8e93' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 9px center;
+}
+
+.search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  /* Gives way first when a toolbar runs out of room, down to its basis. */
+  flex: 1 1 140px;
+  max-width: 240px;
+}
+
+.search svg {
+  position: absolute;
+  left: 8px;
+  color: var(--text-3);
+  pointer-events: none;
+}
+
+.search .input {
+  width: 100%;
+  padding-left: 28px;
+  text-overflow: ellipsis;
+}
+
+/* Chromium reserves room for the clear button even while the field is empty. */
+.search .input:placeholder-shown::-webkit-search-cancel-button {
+  display: none;
+}
+
+.switch {
+  position: relative;
+  flex: none;
+  width: 36px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 11px;
+  background: var(--border-strong);
+  transition: background 0.15s;
+}
+
+.switch::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  transition: transform 0.15s;
+}
+
+.switch[aria-checked='true'] {
+  background: var(--accent);
+}
+
+.switch[aria-checked='true']::after {
+  transform: translateX(14px);
+}
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.check input {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+/* ---------------------------------------------------------------------------------------
+   Cards, lists, badges */
+
+.card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-l);
+  background: var(--surface);
+}
+
+.card-pad {
+  padding: 16px 18px;
+}
+
+.card-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  /* Tall enough for a header button, so titles line up with or without one. */
+  min-height: 42px;
+  padding: 14px 18px 0;
+}
+
+/* Borderless header actions: their label, not their hit area, sits on the card inset. */
+.card-head .btn.ghost {
+  padding: 0 8px;
+}
+
+.card-head > .btn.ghost:last-child {
+  margin-right: -9px;
+}
+
+.card-head h2 {
+  flex: 1;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.card-head + .card-pad {
+  padding-top: 6px;
+}
+
+/* Lists that bring their own row padding would otherwise sit lower than other cards. */
+.card-pad > .kv:last-child {
+  margin-bottom: -7px;
+}
+
+.card-pad:has(> .disclosure:last-child) {
+  padding-bottom: 6px;
+}
+
+.card-pad > :not(.disclosure) + .disclosure {
+  margin-top: 12px;
+}
+
+.hint {
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+/* The explanatory line under a card title: capped so it reads as a sentence. */
+.card-hint {
+  max-width: 600px;
+  padding: 2px 18px 0;
+}
+
+.section-title {
+  margin: 8px 2px -6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.kv {
+  display: grid;
+  grid-template-columns: minmax(120px, 40%) minmax(0, 1fr);
+  margin: 0;
+}
+
+.kv dt,
+.kv dd {
+  margin: 0;
+  padding: 7px 0;
+  border-top: 1px solid var(--border);
+}
+
+.kv dt:first-of-type,
+.kv dt:first-of-type + dd {
+  border-top: 0;
+}
+
+.kv dt {
+  color: var(--text-2);
+}
+
+.kv dd {
+  text-align: right;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+/* Several values in one row (addresses): a wrapped one stays distinct from the next. */
+.kv dd > div + div {
+  margin-top: 3px;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 5px;
+  background: var(--hover);
+  color: var(--text-2);
+  font-size: 11.5px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.badge.accent {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.badge.good {
+  background: var(--good-soft);
+  color: var(--good-text);
+}
+
+.badge.warning {
+  background: var(--warning-soft);
+  color: var(--warning-text);
+}
+
+.badge.serious {
+  background: var(--serious-soft);
+  color: var(--serious-text);
+}
+
+.badge.critical {
+  background: var(--critical-soft);
+  color: var(--critical-text);
+}
+
+.dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--muted-mark);
+}
+
+.dot.good { background: var(--good); }
+.dot.warning { background: var(--warning); }
+.dot.serious { background: var(--serious); }
+.dot.critical { background: var(--critical); }
+
+.meter {
+  position: relative;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--series-1-track);
+  overflow: hidden;
+}
+
+.meter i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 3px;
+  background: var(--series-1);
+}
+
+.meter.warning { background: var(--warning-soft); }
+.meter.warning i { background: var(--warning); }
+.meter.critical { background: var(--critical-soft); }
+.meter.critical i { background: var(--critical); }
+
+.card > .empty {
+  padding: 28px 24px;
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 48px 24px;
+  color: var(--text-2);
+  text-align: center;
+}
+
+.empty svg {
+  color: var(--text-3);
+}
+
+.empty h3 {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.empty p {
+  max-width: 420px;
+}
+
+.spinner {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border: 1.5px solid var(--border-strong);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation-duration: 2.4s;
+  }
+}
+
+.progress {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--series-1-track);
+  overflow: hidden;
+}
+
+.progress i {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--series-1);
+  transition: width 0.2s linear;
+}
+
+/* ---------------------------------------------------------------------------------------
+   Tables */
+
+.table-wrap {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-l);
+  background: var(--surface);
+}
+
+/* A short list ends with its last row instead of filling the page with empty card. */
+.table-wrap.fit {
+  flex: 0 1 auto;
+}
+
+.table-wrap:not(.fit) > .empty {
+  min-height: 100%;
+}
+
+table.data {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+table.data th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  height: 32px;
+  padding: 0 10px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-2);
+  font-size: 11.5px;
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+}
+
+table.data th.sortable:hover {
+  color: var(--text);
+}
+
+table.data th .sort {
+  display: inline-block;
+  width: 10px;
+  margin-left: 3px;
+  color: var(--accent-text);
+}
+
+/* In right-aligned columns the arrow leads, so the label ends where the values end. */
+table.data th.right .sort {
+  margin: 0 3px 0 0;
+}
+
+table.data td {
+  height: var(--row-height);
+  padding: 0 10px;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+table.data tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+table.data tbody tr.clickable:hover td {
+  background: var(--hover);
+}
+
+table.data tbody tr.selected td {
+  background: var(--accent-soft);
+}
+
+table.data tr.dim td {
+  color: var(--text-3);
+}
+
+table.data .right {
+  text-align: right;
+}
+
+/* Full tables line their text up with the 18px inset every card uses. */
+table.data:not(.plain) th:first-child,
+table.data:not(.plain) td:first-child {
+  padding-left: 18px;
+}
+
+table.data:not(.plain) th:last-child,
+table.data:not(.plain) td:last-child {
+  padding-right: 18px;
+}
+
+table.data.plain td,
+table.data.plain th {
+  padding-left: 0;
+}
+
+table.data.plain th:last-child,
+table.data.plain td:last-child {
+  padding-right: 0;
+}
+
+/* Except where an overlay scrollbar would sit on the last column's digits. */
+.scroll-table table.data.plain th:last-child,
+.scroll-table table.data.plain td:last-child {
+  padding-right: 10px;
+}
+
+table.data.plain th {
+  position: static;
+  height: auto;
+  padding-top: 6px;
+  padding-bottom: 6px;
+  white-space: normal;
+  vertical-align: bottom;
+}
+
+/* ---------------------------------------------------------------------------------------
+   Settings-style rows */
+
+.rows {
+  padding: 0 18px 5px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 46px;
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+}
+
+.row:first-child {
+  border-top: 0;
+}
+
+.row-label {
+  flex: 1 1 96px;
+  min-width: 0;
+}
+
+.row-label small {
+  display: block;
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+.row-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  /* Shrinks before it wraps: in a narrow card the fields get shorter, the row stays one line. */
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.row-control > .btn.ghost:last-child {
+  margin-right: -13px;
+}
+
+.row.sub {
+  padding-left: 22px;
+}
+
+/* ---------------------------------------------------------------------------------------
+   Popover, tooltip, toast */
+
+.popover-anchor {
+  position: relative;
+}
+
+.popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 20;
+  min-width: 200px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-m);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-pop);
+}
+
+.popover label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 5px;
+}
+
+.popover label:hover {
+  background: var(--hover);
+}
+
+/* A chosen column that the table has no room to show right now. */
+.popover label.unshown {
+  color: var(--text-3);
+}
+
+.chart-tip {
+  position: absolute;
+  z-index: 10;
+  min-width: 120px;
+  max-width: 280px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-pop);
+  font-size: 12px;
+  pointer-events: none;
+}
+
+.chart-tip .tip-title {
+  margin-bottom: 4px;
+  color: var(--text-2);
+}
+
+.chart-tip .tip-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.chart-tip .tip-key {
+  flex: none;
+  width: 10px;
+  height: 2px;
+  border-radius: 1px;
+}
+
+.chart-tip .tip-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-2);
+}
+
+.chart-tip .tip-value {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.toasts {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 420px;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-m);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-pop);
+  animation: toast-in 0.18s ease-out;
+}
+
+.toast svg {
+  flex: none;
+  color: var(--good-text);
+}
+
+.toast.error svg {
+  color: var(--critical-text);
+}
+
+.toast span {
+  overflow-wrap: anywhere;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+/* ---------------------------------------------------------------------------------------
+   Charts */
+
+.chart {
+  position: relative;
+  width: 100%;
+}
+
+.chart svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+
+.chart text {
+  fill: var(--text-2);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart .grid-line {
+  stroke: var(--grid);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+
+.chart .axis-line {
+  stroke: var(--axis);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+
+.chart .crosshair {
+  stroke: var(--axis);
+  stroke-width: 1;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.legend-key {
+  flex: none;
+  width: 12px;
+  height: 2px;
+  border-radius: 1px;
+}
+
+.legend-key.box {
+  height: 10px;
+  width: 10px;
+  border-radius: 2px;
+}
+
+/* ---------------------------------------------------------------------------------------
+   Stat tiles */
+
+/* Six tiles: one row, or two rows of three. Never a row with a lone remainder. */
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (max-width: 1231px) {
+  .tiles {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.tile {
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-l);
+  background: var(--surface);
+  min-width: 0;
+}
+
+.tile-label {
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+.tile-value {
+  margin-top: 2px;
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.tile-value small {
+  margin-left: 3px;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--text-2);
+}
+
+.tile-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--text-2);
+  min-height: 18px;
+}
+
+.disclosure {
+  border-top: 1px solid var(--border);
+}
+
+.disclosure:first-child {
+  border-top: 0;
+}
+
+.disclosure > button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 11px 0;
+  border: 0;
+  background: none;
+  font-weight: 500;
+  text-align: left;
+}
+
+.disclosure > button svg {
+  flex: none;
+  color: var(--text-3);
+  transition: transform 0.15s;
+}
+
+.disclosure.open > button svg {
+  transform: rotate(90deg);
+}
+
+.disclosure-body {
+  padding: 0 0 12px 22px;
+  color: var(--text-2);
+  user-select: text;
+}
+
+/* Prose keeps a readable measure however wide its card is; tables inside do not. */
+.disclosure-body > :is(p, ol, ul) {
+  max-width: 640px;
+}
+
+.disclosure-body ol {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.disclosure-body li {
+  padding: 2px 0;
+}
