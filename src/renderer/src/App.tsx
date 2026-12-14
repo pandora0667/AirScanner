@@ -7,6 +7,7 @@ import { ConnectionPage } from './pages/ConnectionPage'
 import { DevicesPage } from './pages/DevicesPage'
 import { HelpPage } from './pages/HelpPage'
 import { NetworksPage } from './pages/NetworksPage'
+import { DiagnosticsPage } from './pages/DiagnosticsPage'
 import { QualityPage } from './pages/QualityPage'
 import { ReportsPage } from './pages/ReportsPage'
 import { SecurityPage } from './pages/SecurityPage'
@@ -23,6 +24,7 @@ const PAGES: Record<Page, ComponentType> = {
   security: SecurityPage,
   survey: SurveyPage,
   quality: QualityPage,
+  diagnostics: DiagnosticsPage,
   connection: ConnectionPage,
   devices: DevicesPage,
   reports: ReportsPage,

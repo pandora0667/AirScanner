@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { fmt, relativeTime } from '@shared/i18n'
 import { toInt } from '@shared/lan'
+import { guessDeviceKind, portName, portRisk } from '@shared/services'
 import type { DeviceScanProgress, DeviceScanResult, LanDevice } from '@shared/types'
 import { Icon } from '../components/Icon'
 import { Page } from '../components/Page'
@@ -59,6 +60,20 @@ export function DevicesPage() {
     }
   }
 
+  const [probing, setProbing] = useState(false)
+  const probe = async () => {
+    setProbing(true)
+    setProgress(null)
+    try {
+      const updated = await window.api.devices.probeServices()
+      if (updated) setResult(updated)
+    } catch (error) {
+      toast(error instanceof Error ? error.message : String(error), true)
+    } finally {
+      setProbing(false)
+    }
+  }
+
   const exportCsv = async () => {
     try {
       if (await window.api.devices.exportCsv()) toast(d.exported)
@@ -104,6 +119,8 @@ export function DevicesPage() {
     </th>
   )
   const sweeping = progress && progress.done < progress.total
+  /** Whether the devices have been asked for their services since this scan. */
+  const probed = result?.devices.some((device) => device.ports !== undefined) ?? false
 
   return (
     <Page
@@ -119,7 +136,13 @@ export function DevicesPage() {
               {d.exportCsv}
             </button>
           )}
-          <button className="btn primary" disabled={scanning || !connected} onClick={() => void scan()}>
+          {result && result.devices.length > 1 && (
+            <button className="btn" disabled={scanning || probing} title={d.probeHint} onClick={() => void probe()}>
+              {probing ? <i className="spinner" /> : <Icon name="search" size={14} />}
+              {d.probe}
+            </button>
+          )}
+          <button className="btn primary" disabled={scanning || probing || !connected} onClick={() => void scan()}>
             {scanning ? <i className="spinner" /> : <Icon name="search" size={14} />}
             {d.scan}
           </button>
@@ -131,6 +154,15 @@ export function DevicesPage() {
           <span className="muted">{sweeping ? fmt(d.scanning, { done: progress.done, total: progress.total }) : progress ? d.resolving : t.status.scanning}</span>
           <div className="progress">
             <i style={{ width: `${progress ? (progress.done / progress.total) * 100 : 0}%` }} />
+          </div>
+        </div>
+      )}
+
+      {probing && (
+        <div className="scan-progress">
+          <span className="muted">{fmt(d.probing, { done: progress?.done ?? 0, total: progress?.total ?? result?.devices.length ?? 0 })}</span>
+          <div className="progress">
+            <i style={{ width: `${progress && progress.total > 0 ? (progress.done / progress.total) * 100 : 0}%` }} />
           </div>
         </div>
       )}
@@ -174,6 +206,7 @@ export function DevicesPage() {
                     {header('ip', d.ip)}
                     {header('mac', d.mac)}
                     {header('vendor', d.vendor)}
+                    {probed && <th>{d.services}</th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -239,6 +272,29 @@ export function DevicesPage() {
                           <span className="faint">{t.common.notAvailable}</span>
                         )}
                       </td>
+                      {probed && (
+                        <td>
+                          {device.ports ? (
+                            <span className="services">
+                              <Badge tone="accent">{d.kind[guessDeviceKind({ vendor: device.vendor, name: device.label ?? device.hostname, ports: device.ports, isRouter: device.isGateway })]}</Badge>
+                              {device.ports.length === 0 ? (
+                                <span className="faint">{d.noServices}</span>
+                              ) : (
+                                device.ports.map((port) => {
+                                  const risk = portRisk(port)
+                                  return (
+                                    <span key={port} title={`${port}${risk ? ` · ${risk === 'plain' ? d.riskPlain : d.riskRemote}` : ''}`}>
+                                      <Badge tone={risk ? 'warning' : 'neutral'}>{portName(port)}</Badge>
+                                    </span>
+                                  )
+                                })
+                              )}
+                            </span>
+                          ) : (
+                            <span className="faint">{t.common.notAvailable}</span>
+                          )}
+                        </td>
+                      )}
                     </tr>
                   ))}
                 </tbody>

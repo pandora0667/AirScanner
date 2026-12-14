@@ -3,6 +3,7 @@ import { fmt, relativeTime } from '@shared/i18n'
 import type { SecurityFinding, WifiNetwork } from '@shared/types'
 import { Icon, type IconName } from '../components/Icon'
 import { Page } from '../components/Page'
+import { AuditCard } from '../components/AuditCard'
 import { Badge, Card, Empty, Status } from '../components/ui'
 import { alertText, fmtNetwork, networkName, securityTone, severityTone } from '../format'
 import { useNow, useT } from '../hooks'
@@ -142,6 +143,8 @@ export function SecurityPage() {
               <p className="muted">{s.notConnected}</p>
             )}
           </Card>
+
+          <AuditCard />
         </div>
 
         {(authorized || scan.findings.length > 0) && (

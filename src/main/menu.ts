@@ -56,6 +56,7 @@ export function buildMenu(t: Dictionary, actions: MenuActions): Menu {
         { label: t.nav.security, accelerator: 'Cmd+4', click: () => actions.navigate('security') },
         { label: t.nav.survey, accelerator: 'Cmd+5', click: () => actions.navigate('survey') },
         { label: t.nav.quality, accelerator: 'Cmd+6', click: () => actions.navigate('quality') },
+        { label: t.nav.diagnostics, click: () => actions.navigate('diagnostics') },
         { label: t.nav.connection, accelerator: 'Cmd+7', click: () => actions.navigate('connection') },
         { label: t.nav.devices, accelerator: 'Cmd+8', click: () => actions.navigate('devices') },
         { label: t.nav.reports, accelerator: 'Cmd+9', click: () => actions.navigate('reports') },

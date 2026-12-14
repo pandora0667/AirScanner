@@ -13,6 +13,8 @@ import type { AlertCenter } from './alerts'
 import { MAX_FLOOR_PLAN_BYTES, MAX_SURVEY_PICTURE_BYTES, PRIVACY_POLICY_URL, SUPPORT_EMAIL } from './config'
 import type { DeviceScanner } from './devices'
 import { defaultRoute, getConnectionDetails, getPublicIp, getRouterInfo } from './netinfo'
+import type { NetworkAudit } from './audit'
+import type { Diagnostics } from './diagnostics'
 import { type QualityTester, testRoute } from './quality'
 import type { ReportService } from './reports'
 import { renderPdf } from './reports'
@@ -27,6 +29,8 @@ export interface Services {
   alerts: AlertCenter
   devices: DeviceScanner
   quality: QualityTester
+  diagnostics: Diagnostics
+  audit: NetworkAudit
   reports: ReportService
   widget: WidgetFeed
   window: () => BrowserWindow | null
@@ -79,7 +83,7 @@ export async function exportReport(services: Services, format: ReportFormat): Pr
 }
 
 export function registerIpc(services: Services): void {
-  const { scanner, settings, alerts, devices, quality, reports, widget } = services
+  const { scanner, settings, alerts, devices, quality, diagnostics, audit, reports, widget } = services
   const surveys = new Store<Survey[]>('surveys', () => [])
 
   const send = (channel: string, payload: unknown) => {
@@ -93,6 +97,7 @@ export function registerIpc(services: Services): void {
   alerts.on('alert', (alert) => send(IPC.alertsNew, alert))
   devices.on('progress', (progress) => send(IPC.devicesProgress, progress))
   quality.on('progress', (progress) => send(IPC.qualityProgress, progress))
+  diagnostics.on('monitor', (update) => send(IPC.diagnosticsMonitorUpdate, update))
 
   ipcMain.handle(IPC.scanGetState, () => scanner.getState())
   ipcMain.handle(IPC.scanGetHistory, () => scanner.getHistory())
@@ -122,6 +127,7 @@ export function registerIpc(services: Services): void {
   })
 
   ipcMain.handle(IPC.devicesScan, () => devices.scan(scanner.getState().link))
+  ipcMain.handle(IPC.devicesProbe, () => devices.probeServices())
   ipcMain.handle(IPC.devicesLast, () => devices.getLast())
   ipcMain.handle(IPC.devicesSetLabel, (_event, mac: unknown, label: unknown) => devices.setLabel(mac, label))
   ipcMain.handle(IPC.devicesExport, async () => {
@@ -151,6 +157,14 @@ export function registerIpc(services: Services): void {
   ipcMain.handle(IPC.qualityHistory, () => quality.getHistory())
   ipcMain.handle(IPC.qualityClear, () => quality.clearHistory())
   ipcMain.handle(IPC.qualityRoute, () => testRoute(scanner.getState().link))
+
+  ipcMain.handle(IPC.diagnosticsMonitor, () => diagnostics.getMonitor())
+  ipcMain.handle(IPC.diagnosticsSetMonitor, (_event, enabled: unknown) => diagnostics.setMonitor(enabled === true))
+  ipcMain.handle(IPC.diagnosticsTrace, () => diagnostics.trace())
+  ipcMain.handle(IPC.diagnosticsDns, () => diagnostics.dnsBenchmark())
+
+  ipcMain.handle(IPC.auditRun, () => audit.run())
+  ipcMain.handle(IPC.auditLast, () => audit.last())
 
   ipcMain.handle(IPC.surveysList, () => surveys.get())
   ipcMain.handle(IPC.surveysSave, (_event, survey: unknown) => {
@@ -270,6 +284,8 @@ export function registerIpc(services: Services): void {
     // which its timer could do while the files are being removed.
     devices.forget()
     scanner.forget()
+    diagnostics.forget()
+    audit.forget()
     if (!previous.widget) settings.update({ widget: false })
     await reset
     // The widget's copy is data too.

@@ -8,6 +8,8 @@ import { HelperClient } from './helper'
 import { exportReport, registerIpc, type Services } from './ipc'
 import { buildMenu } from './menu'
 import { resourcePath } from './paths'
+import { NetworkAudit } from './audit'
+import { Diagnostics } from './diagnostics'
 import { QualityTester } from './quality'
 import { ReportService } from './reports'
 import { ScanService } from './scanner'
@@ -99,9 +101,11 @@ function main(): void {
   const scanner = new ScanService(helper, settings, alerts)
   const devices = new DeviceScanner({ alerts, settings, link: () => scanner.getState().link, onBattery: () => powerMonitor.isOnBatteryPower() })
   const quality = new QualityTester()
+  const diagnostics = new Diagnostics()
+  const audit = new NetworkAudit(() => scanner.getState().link)
   const reports = new ReportService(scanner, quality, settings, alerts)
   const widget = new WidgetFeed(scanner, settings)
-  const services: Services = { scanner, settings, alerts, devices, quality, reports, widget, window: () => mainWindow }
+  const services: Services = { scanner, settings, alerts, devices, quality, diagnostics, audit, reports, widget, window: () => mainWindow }
 
   const navigate = (page: Page) => {
     showWindow()
@@ -157,6 +161,7 @@ function main(): void {
   onVisibility(Boolean(mainWindow?.isVisible() && !mainWindow.isMinimized()))
   scanner.start()
   devices.watch()
+  diagnostics.start()
   reports.start()
 
   // Pending writes are asynchronous, so hold the first quit until they are on disk.
@@ -167,6 +172,7 @@ function main(): void {
     reports.stop()
     widget.stop()
     devices.stop()
+    diagnostics.stop()
     scanner.stop()
     void flushAllStores().finally(() => {
       flushed = true

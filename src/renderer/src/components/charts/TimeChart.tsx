@@ -25,6 +25,8 @@ interface Props {
   gapMs: number
   /** Soft fill under the line. For single-series charts. */
   area?: boolean
+  /** The scale starts at zero and grows with the data (times, counts) instead of framing a dBm range. */
+  zeroBased?: boolean
   ariaLabel: string
 }
 
@@ -53,7 +55,7 @@ function nearestTime(sorted: number[], t: number): number {
   return Math.abs(sorted[low] - t) <= Math.abs(sorted[high] - t) ? sorted[low] : sorted[high]
 }
 
-export function TimeChart({ series, from, to, height: baseHeight = 240, maxHeight, unit, gapMs, area = false, ariaLabel }: Props) {
+export function TimeChart({ series, from, to, height: baseHeight = 240, maxHeight, unit, gapMs, area = false, zeroBased = false, ariaLabel }: Props) {
   const [ref, { width }] = useSize<HTMLDivElement>()
   const height = Math.round(Math.min(maxHeight ?? baseHeight, Math.max(baseHeight, width * 0.27)))
   const locale = useLocale()
@@ -65,17 +67,25 @@ export function TimeChart({ series, from, to, height: baseHeight = 240, maxHeigh
   )
 
   // Y domain: the data's range, padded and snapped to 10s, never narrower than 30.
-  const [yMin, yMax] = useMemo(() => {
+  const [yMin, yMax, yStep] = useMemo(() => {
     const values = visible.flatMap((s) => s.points.map((p) => p.v))
-    if (values.length === 0) return [-90, -30]
+    if (zeroBased) {
+      // About five steps of a round size, the top one at or above the largest value.
+      const top = Math.max(20, ...values)
+      const rough = top / 5
+      const magnitude = 10 ** Math.floor(Math.log10(rough))
+      const step = [1, 2, 5, 10].map((factor) => factor * magnitude).find((size) => size >= rough) ?? rough
+      return [0, Math.ceil(top / step) * step, step]
+    }
+    if (values.length === 0) return [-90, -30, 10]
     let low = Math.floor((Math.min(...values) - 4) / 10) * 10
     let high = Math.ceil((Math.max(...values) + 4) / 10) * 10
     while (high - low < 30) {
       if (high < -20) high += 10
       if (high - low < 30) low -= 10
     }
-    return [low, high]
-  }, [visible])
+    return [low, high, 10]
+  }, [visible, zeroBased])
 
   const times = useMemo(() => [...new Set(visible.flatMap((s) => s.points.map((p) => p.t)))].sort((a, b) => a - b), [visible])
 
@@ -87,7 +97,7 @@ export function TimeChart({ series, from, to, height: baseHeight = 240, maxHeigh
   const y = linear(yMin, yMax, plotBottom, plotTop)
 
   const yTicks: number[] = []
-  for (let value = yMin; value <= yMax; value += 10) yTicks.push(value)
+  for (let value = yMin; value <= yMax + yStep / 1000; value += yStep) yTicks.push(Math.round(value * 1000) / 1000)
   const xTicks = timeTicks(from, to, Math.max(2, Math.floor((plotRight - plotLeft) / 90)))
   const withSeconds = to - from <= 120_000
 

@@ -53,6 +53,11 @@ export async function macOf(ip: string, interfaceName: string | null = null): Pr
   return realMac(output.match(/ at ([0-9a-f:]{11,17}) /i)?.[1])
 }
 
+/** The name servers ordinary lookups use, the first one first. */
+export async function dnsServers(): Promise<string[]> {
+  return (await dnsConfiguration()).servers
+}
+
 async function dnsConfiguration(): Promise<{ servers: string[]; searchDomains: string[] }> {
   const output = await run('/usr/sbin/scutil', ['--dns'])
   // The first resolver is the one ordinary lookups use; later ones are scoped or mDNS.
@@ -133,7 +138,7 @@ const SSDP_ADDRESS = '239.255.255.250'
 const SSDP_PORT = 1900
 
 /** Collects SSDP responses sent from `gateway` and returns their LOCATION and SERVER headers. */
-function discover(gateway: string, timeoutMs: number): Promise<{ location: string; server: string | null }[]> {
+export function ssdpDiscover(gateway: string, timeoutMs: number): Promise<{ location: string; server: string | null }[]> {
   return new Promise((resolve) => {
     const found = new Map<string, { location: string; server: string | null }>()
     const socket = createSocket({ type: 'udp4', reuseAddr: true })
@@ -198,7 +203,7 @@ const NOT_FOUND: RouterInfo = {
 
 export async function getRouterInfo(gateway: string | null): Promise<RouterInfo> {
   if (!gateway) return NOT_FOUND
-  const responses = await discover(gateway, 3000)
+  const responses = await ssdpDiscover(gateway, 3000)
 
   for (const { location, server } of responses) {
     try {

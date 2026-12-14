@@ -18,6 +18,7 @@ export type AdviceKey =
   | 'slow-upload'
   | 'narrow-channel'
   | 'not-wifi'
+  | 'bufferbloat'
   | 'via-vpn'
   | 'all-good'
 
@@ -89,6 +90,22 @@ function firstHop(gateway: PingStats | null, internet: PingStats | null): Hop | 
   }
 }
 
+export type BufferbloatGrade = 'A' | 'B' | 'C' | 'D' | 'F'
+
+/**
+ * How much the latency to the internet grows while the line is busy: the worse of the
+ * download and the upload, against the idle figure. Null when it was not measured.
+ */
+export function loadedLatency(result: Pick<QualityResult, 'internet' | 'loaded'>): { loadedMs: number; increaseMs: number; grade: BufferbloatGrade } | null {
+  const idle = result.internet?.avgMs ?? null
+  const busy = [result.loaded?.download?.avgMs, result.loaded?.upload?.avgMs].filter((value): value is number => value != null)
+  if (idle === null || busy.length === 0) return null
+  const loadedMs = Math.max(...busy)
+  const increaseMs = Math.max(0, loadedMs - idle)
+  const grade: BufferbloatGrade = increaseMs < 5 ? 'A' : increaseMs < 30 ? 'B' : increaseMs < 60 ? 'C' : increaseMs < 200 ? 'D' : 'F'
+  return { loadedMs, increaseMs, grade }
+}
+
 export function qualityAdvice(result: QualityResult): Advice[] {
   const advice: Advice[] = []
   const round = (value: number) => Math.round(value)
@@ -145,6 +162,12 @@ export function qualityAdvice(result: QualityResult): Advice[] {
     }
   }
   if (uploadMbps !== null && uploadMbps < 5) advice.push({ key: 'slow-upload', tone: 'warn', params: { upload: uploadMbps.toFixed(1) } })
+
+  // A queue that fills up under load is the router's or the provider's, whatever the Wi-Fi does.
+  const busy = loadedLatency(result)
+  if (busy && busy.increaseMs >= 60) {
+    advice.push({ key: 'bufferbloat', tone: busy.increaseMs >= 200 ? 'bad' : 'warn', params: { increase: round(busy.increaseMs), loaded: round(busy.loadedMs), grade: busy.grade } })
+  }
 
   // Explain the one figure that looks alarming but is not.
   const routerMs = gateway?.avgMs ?? null

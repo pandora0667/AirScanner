@@ -356,6 +356,8 @@ describe('Clear Data and the widget feed', () => {
       alerts: emitter(),
       devices: Object.assign(emitter(), { forget: forgetDevices }),
       quality: emitter(),
+      diagnostics: Object.assign(emitter(), { forget: () => {} }),
+      audit: { forget: () => {} },
       reports: emitter(),
       window: () => null,
     } as never)

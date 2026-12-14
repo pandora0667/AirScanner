@@ -9,8 +9,10 @@ import { EventEmitter } from 'node:events'
 import { networkInterfaces } from 'node:os'
 import { isLocalMac } from '@shared/security'
 import { deviceTable, hostRange, hostnameFrom, onSameSubnet, rememberNames, rememberNetwork, setLabel, toInt } from '@shared/lan'
+import { DEVICE_PORTS } from '@shared/services'
 import type { AlertKind, ConnectionDetails, DeviceScanProgress, DeviceScanResult, LanDevice, LinkInfo, Settings, Severity } from '@shared/types'
 import { mapLimit, run } from './exec'
+import { openPorts } from './probe'
 import { readNeighbors } from './neighbors'
 import { getConnectionDetails } from './netinfo'
 import { vendorOf } from './oui'
@@ -117,7 +119,12 @@ function repair(stored: unknown): DeviceMemory {
   }
 }
 
+const SERVICE_PORTS = DEVICE_PORTS.map((entry) => entry.port)
+
 export class DeviceScanner extends EventEmitter<{ progress: [DeviceScanProgress] }> {
+  /** The open ports found by the last look for services, and the scan they belong to. */
+  private services: { scannedAt: number; ports: Map<string, number[]> } | null = null
+  private probing: Promise<DeviceScanResult | null> | null = null
   private readonly memory = new Store<DeviceMemory>('devices', () => ({ networks: {}, names: {}, labels: {}, last: null }), repair)
   private running: Promise<DeviceScanResult> | null = null
   /** Counts the times everything was to be forgotten, and what the count was when a scan was last asked for. */
@@ -133,7 +140,37 @@ export class DeviceScanner extends EventEmitter<{ progress: [DeviceScanProgress]
   /** The last scan, with the names the user has given since. */
   getLast(): DeviceScanResult | null {
     const { last, labels } = this.memory.get()
-    return last && { ...last, devices: last.devices.map((device) => ({ ...device, label: labels[device.mac] ?? null })) }
+    if (!last) return null
+    // What the devices offer is a look at the moment: it is added here, not stored.
+    const services = this.services?.scannedAt === last.t ? this.services.ports : null
+    return { ...last, devices: last.devices.map((device) => ({ ...device, label: labels[device.mac] ?? null, ...(services?.has(device.ip) ? { ports: services.get(device.ip) } : {}) })) }
+  }
+
+  /**
+   * Asks every device of the last scan which services it offers, by trying the common
+   * ports. Only devices that scan found are asked: this is not a way to probe arbitrary
+   * addresses.
+   */
+  probeServices(): Promise<DeviceScanResult | null> {
+    this.probing ??= this.runProbe().finally(() => {
+      this.probing = null
+    })
+    return this.probing
+  }
+
+  private async runProbe(): Promise<DeviceScanResult | null> {
+    const last = this.memory.get().last
+    if (!last) return null
+    const targets = last.devices.filter((device) => !device.isSelf)
+    const ports = new Map<string, number[]>()
+    let done = 0
+    this.emit('progress', { done, total: targets.length })
+    await mapLimit(targets, 8, async (device) => {
+      ports.set(device.ip, await openPorts(device.ip, SERVICE_PORTS))
+      this.emit('progress', { done: ++done, total: targets.length })
+    })
+    this.services = { scannedAt: last.t, ports }
+    return this.getLast()
   }
 
   /** Names a device, or with an empty name goes back to the one it gives itself. */
@@ -173,6 +210,7 @@ export class DeviceScanner extends EventEmitter<{ progress: [DeviceScanProgress]
    */
   forget(): void {
     this.forgotten++
+    this.services = null
   }
 
   scan(link: LinkInfo | null): Promise<DeviceScanResult> {

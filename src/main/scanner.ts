@@ -4,6 +4,7 @@
 import { EventEmitter } from 'node:events'
 import { powerMonitor } from 'electron'
 import { appendSample, cleanTracked, isKept, isSignalSample, noteNetworks, storedSamples, thinSamples, trackedInfoOf, type KeptInfo } from '@shared/history'
+import { MAX_ROAM_EVENTS, linkPoint, roamBetween, storedRoams, type LinkPoint } from '@shared/roaming'
 import { buildLink, buildNetworks, type RawChannel, type RawInterface, type RawScan, type ScannedNetwork } from '@shared/network'
 import { analyzeSecurity, isConnectionFinding, linkFinding, type KnownNetwork } from '@shared/security'
 import type {
@@ -12,6 +13,7 @@ import type {
   LinkSample,
   Measurement,
   PauseReason,
+  RoamEvent,
   ScanState,
   SecurityLevel,
   SignalHistory,
@@ -73,6 +75,8 @@ const LEVEL_RANK: Record<SecurityLevel, number> = { open: 0, broken: 1, weak: 2,
 const MAX_LINK_SAMPLES = 3600
 /** How often the kept signal history is written to disk while the app runs. */
 const SAVE_HISTORY_MS = 5 * 60_000
+/** How many of the kept roam events travel with the scan state. */
+const ROAMS_SHOWN = 50
 const MAX_KNOWN = 5000
 const BACKGROUND_INTERVAL_SEC = 120
 const DOWNGRADE_MEMORY_MS = 7 * 24 * 3600 * 1000
@@ -109,6 +113,12 @@ export class ScanService extends EventEmitter<ScanEvents> {
   /** What is known of the networks whose history is kept (see `kept`). */
   private info: Record<string, KeptInfo> = {}
   private historyTimer: NodeJS.Timeout | null = null
+  /** Moves between access points of the network in use, newest first. */
+  private readonly roamStore = new Store<RoamEvent[]>('roaming', () => [], storedRoams)
+  private roams: RoamEvent[] = []
+  /** The last reading of the link while it was up, and whether it has been seen down since. */
+  private lastLinkPoint: LinkPoint | null = null
+  private linkWasDown = false
 
   private state: ScanState = {
     helper: 'starting',
@@ -221,6 +231,8 @@ export class ScanService extends EventEmitter<ScanEvents> {
 
   start(): void {
     this.restoreHistory()
+    this.roams = this.roamStore.get()
+    this.patch({ roams: this.roams.slice(0, ROAMS_SHOWN) })
     this.helper.start()
     this.linkTimer = setInterval(() => this.onLinkTick(), 1000)
     this.historyTimer = setInterval(() => this.saveHistory(), SAVE_HISTORY_MS)
@@ -338,12 +350,15 @@ export class ScanService extends EventEmitter<ScanEvents> {
     this.linkHistory = []
     this.tracked = {}
     this.info = {}
+    this.roams = []
+    this.lastLinkPoint = null
+    this.linkWasDown = false
     this.announcedFindings.clear()
     this.connectionWarned = 0
     this.networkWarnedAt.clear()
     this.baseline = null
     this.learningUntil = 0
-    this.patch({ networks: [], findings: [], scanCount: 0, lastScanAt: null })
+    this.patch({ networks: [], findings: [], roams: [], scanCount: 0, lastScanAt: null })
   }
 
   async requestAuthorization(): Promise<void> {
@@ -657,6 +672,7 @@ export class ScanService extends EventEmitter<ScanEvents> {
   private applyLink(link: LinkInfo): void {
     const previous = this.state.link
     this.noteLink(link, Date.now())
+    this.followRoaming(link, Date.now())
     const changed =
       !previous ||
       previous.connected !== link.connected ||
@@ -691,6 +707,22 @@ export class ScanService extends EventEmitter<ScanEvents> {
     } else {
       this.lowSignal = { below: 0, above: 0, active: false, notifiedAt: this.lowSignal.notifiedAt }
     }
+  }
+
+  /** Records a move to another access point of the same network, or a drop and return. */
+  private followRoaming(link: LinkInfo, now: number): void {
+    const point = linkPoint(link, now)
+    if (!point) {
+      if (this.lastLinkPoint) this.linkWasDown = true
+      return
+    }
+    const event = roamBetween(this.lastLinkPoint, point, this.linkWasDown)
+    this.lastLinkPoint = point
+    this.linkWasDown = false
+    if (!event) return
+    this.roams = [event, ...this.roams].slice(0, MAX_ROAM_EVENTS)
+    this.roamStore.set(this.roams)
+    this.patch({ roams: this.roams.slice(0, ROAMS_SHOWN) })
   }
 
   /** The scanned beacon describes security more precisely than the interface does. */

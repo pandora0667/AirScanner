@@ -28,6 +28,7 @@ export function NetworkDetail({ network }: { network: WifiNetwork }) {
   const isTracked = network.id in tracked
   const canTrack = isTracked || Object.keys(tracked).length < MAX_TRACKED
   const { security, channel } = network
+  const roamingAids = network.roaming ? (['k', 'v', 'r'] as const).filter((aid) => network.roaming![aid]).map((aid) => `802.11${aid}`) : []
   const pmf = security.pmf === 'required' ? d.pmfRequired : security.pmf === 'capable' ? d.pmfCapable : security.pmf === 'none' ? d.pmfNone : dash
 
   return (
@@ -131,6 +132,31 @@ export function NetworkDetail({ network }: { network: WifiNetwork }) {
           <dd>{network.beaconInterval} TU</dd>
           <dt>{d.country}</dt>
           <dd>{network.countryCode ?? dash}</dd>
+          {network.roaming && (
+            <>
+              <dt title={d.fastRoamingHint}>{d.fastRoaming}</dt>
+              <dd>{roamingAids.length > 0 ? roamingAids.join(' · ') : d.fastRoamingNone}</dd>
+            </>
+          )}
+          {network.mlo && (
+            <>
+              <dt>{d.mlo}</dt>
+              {/* How many links may run at once is only said when it is more than one: the figure for one is read differently by different makers. */}
+              <dd>{network.mlo.maxLinks && network.mlo.maxLinks > 1 ? `${d.mloOn} · ${fmt(d.mloLinks, { n: network.mlo.maxLinks })}` : d.mloOn}</dd>
+            </>
+          )}
+          {network.powerClass && (
+            <>
+              <dt>{d.powerClass}</dt>
+              <dd>{network.powerClass === 'lpi' ? d.powerLpi : network.powerClass === 'sp' ? d.powerSp : d.powerVlp}</dd>
+            </>
+          )}
+          {network.bssColor != null && (
+            <>
+              <dt>{d.bssColor}</dt>
+              <dd>{network.bssColor}</dd>
+            </>
+          )}
         </dl>
 
         <div className="detail-section">

@@ -398,3 +398,61 @@ describe('the user\'s own access points', () => {
     expect(unfamiliar()).toHaveLength(1)
   })
 })
+
+describe('roaming', () => {
+  const NODE = '02:00:00:00:00:07'
+  const up = { connected: true, ssid: 'Home', channel: { number: 36, band: '5', width: 80 }, security: 'wpa2-personal' } as const
+
+  it('records a move to another access point of the network in use', async () => {
+    helper.networks = [network(HOME, 'Home'), network(NODE, 'Home')]
+    await boot()
+    expect(scanner.getState().roams).toEqual([])
+    helper.change({ bssid: NODE, rssi: -48 }, 'bssid')
+    await pass(2000)
+    expect(scanner.getState().roams).toMatchObject([{ kind: 'roam', ssid: 'Home', from: { bssid: HOME, rssi: -55 }, to: { bssid: NODE, rssi: -48 }, gapMs: 0 }])
+    // Staying there adds nothing.
+    await pass(30_000)
+    expect(scanner.getState().roams).toHaveLength(1)
+  })
+
+  it('records a drop and return, with how long the link was down, newest first', async () => {
+    await boot()
+    helper.leave()
+    await pass(5000)
+    helper.change({ ...up, bssid: HOME }, 'link')
+    await pass(2000)
+    const [event] = scanner.getState().roams!
+    expect(event).toMatchObject({ kind: 'reconnect', from: { bssid: HOME }, to: { bssid: HOME } })
+    expect(event.gapMs).toBeGreaterThanOrEqual(4000)
+    expect(event.gapMs).toBeLessThanOrEqual(8000)
+
+    helper.change({ bssid: NODE }, 'bssid')
+    await pass(2000)
+    expect(scanner.getState().roams!.map((roam) => roam.kind)).toEqual(['roam', 'reconnect'])
+  })
+
+  it('does not record joining another network, nor a return after the Mac was long away', async () => {
+    await boot()
+    helper.change({ ssid: 'Cafe', bssid: CAFE }, 'ssid')
+    await pass(2000)
+    helper.leave()
+    await pass(5 * 60_000)
+    helper.change({ ...up, ssid: 'Cafe', bssid: CAFE }, 'link')
+    await pass(2000)
+    expect(scanner.getState().roams).toEqual([])
+  })
+
+  it('is forgotten by Clear Data', async () => {
+    helper.networks = [network(HOME, 'Home'), network(NODE, 'Home')]
+    await boot()
+    helper.change({ bssid: NODE }, 'bssid')
+    await pass(2000)
+    expect(scanner.getState().roams).toHaveLength(1)
+    scanner.forget()
+    expect(scanner.getState().roams).toEqual([])
+    // And the move away from the forgotten point is not recorded against it.
+    helper.change({ bssid: HOME }, 'bssid')
+    await pass(2000)
+    expect(scanner.getState().roams).toEqual([])
+  })
+})

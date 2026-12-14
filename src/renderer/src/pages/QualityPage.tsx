@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { downloadQuality, jitterQuality, latencyQuality, lossQuality, qualityAdvice, uploadQuality, type Advice } from '@shared/advice'
+import { downloadQuality, jitterQuality, latencyQuality, loadedLatency, lossQuality, qualityAdvice, uploadQuality, type Advice, type BufferbloatGrade } from '@shared/advice'
 import { fmt } from '@shared/i18n'
 import type { Quality } from '@shared/signal'
 import type { QualityProgress, QualityResult, QualityStage, TestRoute } from '@shared/types'
@@ -13,6 +13,7 @@ import { useApp } from '../store'
 const STAGES: QualityStage[] = ['gateway', 'internet', 'download', 'upload']
 const ADVICE_ICON: Record<Advice['tone'], IconName> = { good: 'check', info: 'info', warn: 'warning', bad: 'warning' }
 const ADVICE_TONE = { good: 'good', info: 'neutral', warn: 'warning', bad: 'critical' } as const
+const BUSY_QUALITY: Record<BufferbloatGrade, Quality> = { A: 'excellent', B: 'good', C: 'fair', D: 'weak', F: 'poor' }
 /** How often the way out is looked at while the page is open: a cable or a VPN can come and go. */
 const ROUTE_CHECK_MS = 5000
 
@@ -103,6 +104,7 @@ export function QualityPage() {
   const stageIndex = stage && stage !== 'done' ? STAGES.indexOf(stage) : -1
   const overall = stageIndex < 0 ? 0 : (stageIndex + (progress?.progress ?? 0)) / STAGES.length
 
+  const busy = !running && result ? loadedLatency(result) : null
   const advice = !running && result ? qualityAdvice(result) : []
   const failures = !running && result ? (Object.entries(result.errors) as [QualityStage, string][]) : []
 
@@ -157,6 +159,13 @@ export function QualityPage() {
             quality={gateway?.avgMs != null ? latencyQuality(gateway.avgMs) : null}
           />
           <Tile label={q.jitter} value={ms(internet?.jitterMs)} unit="ms" quality={internet?.jitterMs != null ? jitterQuality(internet.jitterMs) : null} />
+          <Tile
+            label={q.loaded}
+            value={busy ? ms(busy.loadedMs) : null}
+            unit="ms"
+            quality={busy ? BUSY_QUALITY[busy.grade] : null}
+            note={busy ? fmt(q.loadedIncrease, { n: Math.round(busy.increaseMs), grade: busy.grade }) : undefined}
+          />
           <Tile
             label={q.loss}
             value={internet ? (internet.loss * 100).toFixed(1) : null}

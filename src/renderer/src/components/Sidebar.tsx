@@ -20,6 +20,7 @@ const GROUPS: { label: 'monitor' | 'analyze' | 'network' | 'output'; items: { pa
       { page: 'security', icon: 'shield' },
       { page: 'survey', icon: 'map' },
       { page: 'quality', icon: 'gauge' },
+      { page: 'diagnostics', icon: 'activity' },
     ],
   },
   {

@@ -1,13 +1,14 @@
 import { useMemo, useState } from 'react'
 import { HISTORY_RECENT_MS, HISTORY_STEP_MS, MAX_TRACKED } from '@shared/history'
 import { fmt } from '@shared/i18n'
+import { stickyClient } from '@shared/roaming'
 import { rssiQuality, snrQuality } from '@shared/signal'
 import type { SignalSample } from '@shared/types'
 import { Icon } from '../components/Icon'
 import { Page } from '../components/Page'
 import { TimeChart, type TimeSeries } from '../components/charts/TimeChart'
 import { Badge, Card, Empty, Popover, Segmented, Status } from '../components/ui'
-import { formatClock, formatRate, networkName, qualityTone } from '../format'
+import { formatClock, formatDateTime, formatRate, networkName, qualityTone } from '../format'
 import { useLocale, useNow, useT } from '../hooks'
 import { useApp } from '../store'
 
@@ -91,6 +92,79 @@ function LiveLink() {
   )
 }
 
+function Roaming() {
+  const t = useT()
+  const locale = useLocale()
+  const s = t.signal
+  const link = useApp((state) => state.scan.link)
+  const networks = useApp((state) => state.scan.networks)
+  const roams = useApp((state) => state.scan.roams) ?? []
+  const sticky = useMemo(() => stickyClient(link, networks), [link, networks])
+  const dash = t.common.notAvailable
+
+  // An access point is told by its channel, which is what tells the nodes of a mesh apart at a glance.
+  const point = (p: { bssid: string | null; channel: number | null }) => (
+    <span className="roam-point">
+      <span className="mono">{p.bssid ?? dash}</span>
+      {p.channel !== null && <span className="faint">{fmt(s.roamChannel, { n: p.channel })}</span>}
+    </span>
+  )
+
+  return (
+    <Card title={s.roams} action={<span className="hint">{s.roamsHint}</span>} pad={roams.length === 0 || sticky !== null}>
+      {sticky && link?.rssi != null && (
+        <div className="note warning">
+          <Icon name="warning" size={14} />
+          <span>
+            <strong>{s.stickyTitle}</strong>{' '}
+            {fmt(s.stickyBody, { rssi: link.rssi, channel: sticky.better.channel.number, better: sticky.better.rssi, gain: sticky.gainDb })}
+          </span>
+        </div>
+      )}
+      {roams.length === 0 ? (
+        <p className="hint">{s.roamsEmpty}</p>
+      ) : (
+        <div className="scroll-table">
+          <table className="data plain">
+            <thead>
+              <tr>
+                <th>{s.roamWhen}</th>
+                <th>{s.roamWhat}</th>
+                <th>{s.roamPath}</th>
+                <th className="right">{s.roamSignal}</th>
+                <th className="right">{s.roamGap}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {roams.slice(0, 30).map((event) => (
+                <tr key={`${event.t}-${event.to.bssid}`}>
+                  <td className="num">{formatDateTime(event.t, locale)}</td>
+                  <td>
+                    <Badge tone={event.kind === 'roam' ? 'accent' : 'warning'}>{s.roamKind[event.kind]}</Badge>
+                  </td>
+                  <td>
+                    {event.kind === 'roam' ? (
+                      <span className="roam-path">
+                        {point(event.from)} <span className="faint">→</span> {point(event.to)}
+                      </span>
+                    ) : (
+                      point(event.to)
+                    )}
+                  </td>
+                  <td className="right num">
+                    {event.from.rssi ?? dash} → {event.to.rssi ?? dash} dBm
+                  </td>
+                  <td className="right num">{event.gapMs > 0 ? fmt(s.roamSeconds, { n: Math.max(1, Math.round(event.gapMs / 1000)) }) : s.roamNoGap}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Card>
+  )
+}
+
 export function SignalPage() {
   const t = useT()
   const locale = useLocale()
@@ -144,6 +218,7 @@ export function SignalPage() {
     <Page title={t.signal.title} subtitle={t.signal.subtitle}>
       <div className="stack">
         <LiveLink />
+        <Roaming />
 
         <Card
           title={t.signal.tracked}

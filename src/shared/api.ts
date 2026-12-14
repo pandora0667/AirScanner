@@ -1,6 +1,8 @@
 // The contract between the renderer and the main process. The preload script implements
 // `AirScannerApi` on `window.api`; `IPC` names the underlying channels.
 
+import type { AuditResult } from './audit'
+import type { DnsResult, MonitorState, MonitorUpdate, TraceResult } from './diagnostics'
 import type {
   AlertEvent,
   AppInfo,
@@ -50,6 +52,7 @@ export const IPC = {
   connectionRouter: 'connection:router',
 
   devicesScan: 'devices:scan',
+  devicesProbe: 'devices:probe',
   devicesLast: 'devices:last',
   devicesSetLabel: 'devices:set-label',
   devicesExport: 'devices:export',
@@ -61,6 +64,15 @@ export const IPC = {
   qualityClear: 'quality:clear',
   qualityRoute: 'quality:route',
   qualityProgress: 'quality:progress',
+
+  diagnosticsMonitor: 'diagnostics:monitor',
+  diagnosticsSetMonitor: 'diagnostics:set-monitor',
+  diagnosticsMonitorUpdate: 'diagnostics:monitor-update',
+  diagnosticsTrace: 'diagnostics:trace',
+  diagnosticsDns: 'diagnostics:dns',
+
+  auditRun: 'audit:run',
+  auditLast: 'audit:last',
 
   surveysList: 'surveys:list',
   surveysSave: 'surveys:save',
@@ -134,6 +146,8 @@ export interface AirScannerApi {
     /** Saves the last scan as CSV where the user chooses. The path, or null when cancelled. */
     exportCsv(): Promise<string | null>
     scan(): Promise<DeviceScanResult>
+    /** Asks the devices of the last scan which services they offer. The last scan with what was found, or null without one. */
+    probeServices(): Promise<DeviceScanResult | null>
     getLast(): Promise<DeviceScanResult | null>
     onProgress(listener: (progress: DeviceScanProgress) => void): Unsubscribe
   }
@@ -145,6 +159,21 @@ export interface AirScannerApi {
     /** What a test started now would go out through, when that can be told: Wi-Fi, a VPN, or another connection. */
     route(): Promise<TestRoute | null>
     onProgress(listener: (progress: QualityProgress) => void): Unsubscribe
+  }
+  audit: {
+    /** Checks the network for signs of interception and for doors left open. Takes about ten seconds. */
+    run(): Promise<AuditResult>
+    last(): Promise<AuditResult | null>
+  }
+  diagnostics: {
+    getMonitor(): Promise<MonitorState>
+    /** Switches the connection monitor on or off. On, it pings the router and the internet every few seconds. */
+    setMonitor(enabled: boolean): Promise<MonitorState>
+    onMonitor(listener: (update: MonitorUpdate) => void): Unsubscribe
+    /** Traces the way to the internet. Takes up to half a minute. */
+    trace(): Promise<TraceResult>
+    /** Compares the name server in use with public ones. */
+    dnsBenchmark(): Promise<DnsResult[]>
   }
   surveys: {
     /**

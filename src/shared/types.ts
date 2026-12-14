@@ -90,6 +90,45 @@ export interface WifiNetwork {
   /** Seen in the most recent scan. */
   active: boolean
   connected: boolean
+  /** Fast-roaming aids the access point announces. Absent when its beacon could not be read. */
+  roaming?: RoamingSupport
+  /** Wi-Fi 7 multi-link operation: the device this access point is a link of, and how many links may run at once. */
+  mlo?: { mldAddress: string | null; maxLinks: number | null } | null
+  /** Wi-Fi 6 BSS colour, which lets overlapping networks on one channel ignore each other. */
+  bssColor?: number | null
+  /** The 6 GHz power class the access point runs under. */
+  powerClass?: PowerClass | null
+}
+
+export interface RoamingSupport {
+  /** 802.11k: radio measurement, by which a client learns of neighbouring access points. */
+  k: boolean
+  /** 802.11v: BSS transition management, by which the network suggests a better one. */
+  v: boolean
+  /** 802.11r: fast transition, which shortens the handshake when moving between them. */
+  r: boolean
+}
+
+/** 6 GHz regulatory power class: low power indoor, standard power, very low power. */
+export type PowerClass = 'lpi' | 'sp' | 'vlp'
+
+/** The link as it was on one side of a roam. */
+export interface RoamPoint {
+  bssid: string | null
+  channel: number | null
+  band: Band | null
+  rssi: number | null
+}
+
+export interface RoamEvent {
+  t: number
+  ssid: string | null
+  /** roam: on to another access point of the same network. reconnect: back on the same one after a drop. */
+  kind: 'roam' | 'reconnect'
+  from: RoamPoint
+  to: RoamPoint
+  /** How long the link was seen down in between, in ms; 0 when it never was. */
+  gapMs: number
 }
 
 export interface LinkInfo {
@@ -149,6 +188,8 @@ export interface SignalHistory {
 export type PauseReason = 'user' | 'background' | 'suspended' | 'test' | null
 
 export interface ScanState {
+  /** The latest moves between access points of the network in use, newest first. */
+  roams?: RoamEvent[]
   helper: 'starting' | 'ready' | 'unavailable'
   /** Location Services status as the helper reports it. */
   authorization: Authorization
@@ -290,6 +331,8 @@ export interface LanDevice {
   /** Not present in earlier scans of this network. */
   isNew: boolean
   firstSeen: number
+  /** The TCP ports the device accepted a connection on when its services were last looked for. Absent until then. */
+  ports?: number[]
 }
 
 export interface DeviceScanResult {
@@ -355,6 +398,12 @@ export interface QualityResult {
   internet: PingStats | null
   downloadMbps: number | null
   uploadMbps: number | null
+  /**
+   * Latency to the internet while the download and the upload were running. Far above
+   * the idle figure it means a queue is filling up on the way (bufferbloat): calls and
+   * games stutter whenever something else uses the line. Older results have none.
+   */
+  loaded?: { download: PingStats | null; upload: PingStats | null } | null
   /** Stage that failed, if any, with the reason. */
   errors: Partial<Record<QualityStage, string>>
 }
@@ -541,6 +590,7 @@ export type Page =
   | 'security'
   | 'survey'
   | 'quality'
+  | 'diagnostics'
   | 'connection'
   | 'devices'
   | 'reports'

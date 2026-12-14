@@ -207,6 +207,7 @@ export function buildNetworks(
       countryCode: raw.countryCode ?? ie?.country ?? null,
       ibss: raw.ibss,
       connected,
+      ...(ie ? { roaming: ie.roaming, mlo: ie.mlo, bssColor: ie.bssColor, powerClass: ie.powerClass } : {}),
     })
   }
 

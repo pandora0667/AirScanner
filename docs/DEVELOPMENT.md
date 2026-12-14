@@ -226,14 +226,27 @@ native/wifi/        CoreWLAN + 위치 서비스를 앱 프로세스 안에서 �
 native/helper/      같은 일을 하는 Swift 도우미 앱. 개발 실행 전용 (stdin/stdout NDJSON)
 native/neighbors/   이웃(ARP) 표를 프로세스 안에서 읽는 Node-API 모듈 (C, node-gyp 없이 clang으로 빌드)과 자체 테스트
 native/widget/      WidgetKit 확장: 뷰, 데이터 결합 규칙, 스냅샷 복호화, 미리보기 렌더러, 자체 테스트
-src/shared/         순수 로직: IE 파서, 채널 분석, 보안 분석, 히트맵, 다국어 문자열
-src/main/           Electron 메인: 스캔 루프, 암호화 저장소, 속도 테스트, 기기 탐색, 보고서
+src/shared/         순수 로직: IE 파서, 채널 분석, 보안 분석, 히트맵, 로밍, 연결 진단, 네트워크 감사, 서비스 목록, 다국어 문자열
+src/main/           Electron 메인: 스캔 루프, 암호화 저장소, 속도 테스트, 연결 진단, 네트워크 감사, 기기·서비스 탐색, 보고서
 src/preload/        렌더러에 노출하는 타입 지정 API (contextIsolation + sandbox)
 src/renderer/       React UI (11개 화면)
 tests/              src/shared 단위 테스트, 위젯 스냅샷 테스트(암호화, 기록·삭제 규칙, 스캐너 연동),
                     기기 스캔·연결 정보 테스트(시스템 도구와 이웃 표를 대역으로 바꿔 실행)
 ```
 
+- 고급 기능(2026-12-14 추가). 모두 시스템 도구와 앱 프로세스의 소켓만 쓰고, 사용자가 시작하거나 켠 경우에만 동작합니다.
+  - Wi-Fi 심층 분석: 비콘에서 802.11k/v/r, Wi-Fi 7 Multi-Link, HE Operation(BSS 색상, 6GHz 출력 등급)을 읽고
+    (`src/shared/ie.ts`), 연결이 같은 네트워크의 다른 BSSID로 옮겨 가면 로밍으로 기록합니다(`src/shared/roaming.ts`,
+    최근 200건, `roaming` 저장소). 1초마다의 링크 판독으로 잡기 때문에 끊긴 시간은 초 단위입니다.
+  - 연결 진단(`src/main/diagnostics.ts`): 연결 모니터는 5초마다 공유기와 1.1.1.1에 ping 한 번씩(기본은 꺼짐,
+    `connection-monitor` 저장소에 24시간), 인터넷이 3회 연속 답하지 않으면 끊김으로 기록하고 공유기도 답하지
+    않았는지로 원인을 가릅니다. 경로 추적은 `traceroute`, DNS 비교는 `dig`를 씁니다. 속도 테스트는 전송 중에
+    ping을 함께 돌려 부하 중 지연을 잽니다.
+  - 네트워크 감사(`src/main/audit.ts`): 이웃 표로 ARP 스푸핑 징후, 공유기 MAC 변화, 존재하지 않는 이름에 대한
+    DNS 응답, 공개 이름의 사설 주소 응답, UPnP(IGD)의 외부 주소와 포트 전달 목록, 공유기의 관리 포트를 봅니다.
+    공유기가 UPnP에 답하지 않으면 포트 전달과 주소 변환 단계는 "확인 불가"로 남습니다.
+  - 기기의 서비스 탐색(`src/main/probe.ts`): 마지막 스캔에서 찾은 기기에만, 흔한 TCP 포트 26개에 연결해 보고
+    바로 끊습니다. 결과는 저장하지 않고, 종류 추정은 포트·이름·제조사 순으로 봅니다(`src/shared/services.ts`).
 - 스캔 결과의 비콘 IE(Information Element)를 직접 파싱해 채널 점유율, 스트림 수, 이론상 최대
   속도, 정확한 보안 스위트(RSN/WPA/PMF/WPS), Wi-Fi 7의 320MHz 폭을 얻습니다.
 - 외부 통신은 속도 테스트·공인 IP 조회(Cloudflare)와 보고서 이메일(SMTP)뿐입니다. 앞의 둘은

@@ -2,7 +2,7 @@
 // CoreWLAN exposes only a summary of each network; the raw elements add channel load,
 // exact security suites, stream counts and Wi-Fi 6/7 capabilities.
 
-import type { ChannelWidth } from './types'
+import type { ChannelWidth, PowerClass, RoamingSupport } from './types'
 
 export interface RsnInfo {
   pairwise: string[]
@@ -29,6 +29,13 @@ export interface ParsedIE {
   wps: boolean
   oweTransition: boolean
   country: string | null
+  /** Fast-roaming aids the access point announces: 802.11k, 802.11v and 802.11r. */
+  roaming: RoamingSupport
+  /** Wi-Fi 7 multi-link operation: the AP is one of several links of a multi-link device. */
+  mlo: { mldAddress: string | null; maxLinks: number | null } | null
+  /** From HE Operation: the BSS colour, and on 6 GHz the power class the AP runs under. */
+  bssColor: number | null
+  powerClass: PowerClass | null
 }
 
 const CIPHERS: Record<number, string> = {
@@ -207,6 +214,48 @@ function parseEhtOperation(body: Uint8Array): ParsedIE['ehtOperation'] {
   return { width, centerChannel }
 }
 
+const hex = (byte: number): string => byte.toString(16).padStart(2, '0')
+
+/** Radio Measurement (802.11k) is on when the element is there and announces any capability. */
+function parseRadioMeasurement(body: Uint8Array): boolean {
+  return body.length >= 1 && body.some((byte) => byte !== 0)
+}
+
+/** Basic Multi-Link element (after the extension id): who the links belong to and how many may run at once. */
+function parseMultiLink(body: Uint8Array): ParsedIE['mlo'] {
+  if (body.length < 3) return null
+  const control = u16(body, 0)
+  // Type 0 is the basic variant, the one beacons carry; the others describe single exchanges.
+  if ((control & 0x07) !== 0) return null
+  const info = body.subarray(2)
+  const length = info[0]
+  if (length < 7 || info.length < length) return { mldAddress: null, maxLinks: null }
+  const mldAddress = Array.from(info.subarray(1, 7), hex).join(':')
+  // Optional fields follow in this order, each present when its bit of the control field is set.
+  let offset = 7
+  if (control & 0x0010) offset += 1 // link id
+  if (control & 0x0020) offset += 1 // BSS parameters change count
+  if (control & 0x0040) offset += 2 // medium synchronization delay
+  if (control & 0x0080) offset += 2 // EML capabilities
+  const maxLinks = control & 0x0100 && offset + 2 <= length ? (u16(info, offset) & 0x0f) + 1 : null
+  return { mldAddress, maxLinks }
+}
+
+const POWER_CLASSES: (PowerClass | null)[] = ['lpi', 'sp', 'vlp', 'lpi', 'sp']
+
+/** HE Operation (after the extension id): the BSS colour and, on 6 GHz, the regulatory power class. */
+function parseHeOperation(body: Uint8Array): { bssColor: number | null; powerClass: PowerClass | null } {
+  if (body.length < 6) return { bssColor: null, powerClass: null }
+  const parameters = body[0] | (body[1] << 8) | (body[2] << 16)
+  const bssColor = body[3] & 0x3f
+  let offset = 6
+  if (parameters & (1 << 14)) offset += 3 // VHT operation information
+  if (parameters & (1 << 15)) offset += 1 // co-hosted BSS
+  let powerClass: PowerClass | null = null
+  if (parameters & (1 << 17) && offset + 5 <= body.length) powerClass = POWER_CLASSES[(body[offset + 1] >> 3) & 0x07] ?? null
+  return { bssColor: bssColor === 0 ? null : bssColor, powerClass }
+}
+
 export function parseInformationElements(bytes: Uint8Array): ParsedIE {
   const parsed: ParsedIE = {
     rates: [],
@@ -222,6 +271,10 @@ export function parseInformationElements(bytes: Uint8Array): ParsedIE {
     wps: false,
     oweTransition: false,
     country: null,
+    roaming: { k: false, v: false, r: false },
+    mlo: null,
+    bssColor: null,
+    powerClass: null,
   }
   let heBody: Uint8Array | null = null
   let ehtBody: Uint8Array | null = null
@@ -259,6 +312,15 @@ export function parseInformationElements(bytes: Uint8Array): ParsedIE {
       case 48:
         parsed.rsn = parseRsn(body)
         break
+      case 54: // Mobility Domain: fast transition (802.11r)
+        if (body.length >= 3) parsed.roaming.r = true
+        break
+      case 70: // RM Enabled Capabilities (802.11k)
+        if (parseRadioMeasurement(body)) parsed.roaming.k = true
+        break
+      case 127: // Extended Capabilities: bit 19 is BSS transition (802.11v)
+        if (body.length >= 3 && (body[2] & 0x08) !== 0) parsed.roaming.v = true
+        break
       case 61: // HT Operation
         if (body.length >= 2) {
           const secondary = body[1] & 0x03
@@ -283,11 +345,15 @@ export function parseInformationElements(bytes: Uint8Array): ParsedIE {
           if (extension === 35) heBody = rest
           else if (extension === 108) ehtBody = rest
           else if (extension === 106) parsed.ehtOperation = parseEhtOperation(rest)
+          else if (extension === 107) parsed.mlo = parseMultiLink(rest) ?? parsed.mlo
+          else if (extension === 36) Object.assign(parsed, parseHeOperation(rest))
         }
         break
     }
   }
 
+  // A fast-transition key suite says the same as the Mobility Domain element.
+  if (parsed.rsn?.akms.some((akm) => akm.startsWith('FT-'))) parsed.roaming.r = true
   // EHT's layout depends on HE's width bits, so both wait until every element is read.
   if (heBody) parsed.he = parseHe(heBody)
   if (ehtBody) parsed.eht = parseEht(ehtBody, heBody)

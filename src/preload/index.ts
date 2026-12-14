@@ -40,6 +40,7 @@ const api: AirScannerApi = {
   },
   devices: {
     scan: () => ipcRenderer.invoke(IPC.devicesScan),
+    probeServices: () => ipcRenderer.invoke(IPC.devicesProbe),
     getLast: () => ipcRenderer.invoke(IPC.devicesLast),
     setLabel: (mac, label) => ipcRenderer.invoke(IPC.devicesSetLabel, mac, label),
     exportCsv: () => ipcRenderer.invoke(IPC.devicesExport),
@@ -52,6 +53,17 @@ const api: AirScannerApi = {
     clearHistory: () => ipcRenderer.invoke(IPC.qualityClear),
     route: () => ipcRenderer.invoke(IPC.qualityRoute),
     onProgress: (listener) => subscribe(IPC.qualityProgress, listener),
+  },
+  audit: {
+    run: () => ipcRenderer.invoke(IPC.auditRun),
+    last: () => ipcRenderer.invoke(IPC.auditLast),
+  },
+  diagnostics: {
+    getMonitor: () => ipcRenderer.invoke(IPC.diagnosticsMonitor),
+    setMonitor: (enabled) => ipcRenderer.invoke(IPC.diagnosticsSetMonitor, enabled),
+    onMonitor: (listener) => subscribe(IPC.diagnosticsMonitorUpdate, listener),
+    trace: () => ipcRenderer.invoke(IPC.diagnosticsTrace),
+    dnsBenchmark: () => ipcRenderer.invoke(IPC.diagnosticsDns),
   },
   surveys: {
     list: () => ipcRenderer.invoke(IPC.surveysList),

@@ -8,6 +8,9 @@ AirScanner는 Mac에 내장된 Wi-Fi로 주변 무선 네트워크를 분석하�
 - 알려진 네트워크와 액세스 포인트(이름, BSSID, 보안 방식, 처음·마지막으로 본 시각)
 - 내 네트워크의 기기(IP 주소, MAC 주소, 기기가 알려 준 이름). 네트워크별로 최근 32개 네트워크까지
 - 신호 세기 기록: 연결했던 네트워크와 신호 화면에서 고른 네트워크(최대 6개)의 것만, 최근 24시간까지
+- 로밍 기록(같은 네트워크의 다른 액세스 포인트로 옮겨 간 시각과 신호), 최근 200건
+- 연결 모니터를 켠 경우: 공유기와 인터넷의 응답 시간 기록(최근 24시간)과 끊김 기록
+- 네트워크 감사의 마지막 결과와, 네트워크별 공유기의 하드웨어 주소
 - 히트맵 측정값과 평면도 이미지, 속도 테스트 기록, 알림 기록, 설정
 - 예약 보고서 이메일을 쓰는 경우 SMTP 비밀번호
 
@@ -18,10 +21,16 @@ AirScanner는 Mac에 내장된 Wi-Fi로 주변 무선 네트워크를 분석하�
 
 - **속도 테스트, 공인 IP 조회**: 사용자가 시작할 때만 Cloudflare 서버와 통신합니다. Cloudflare는
   요청을 처리하는 과정에서 사용자의 공인 IP 주소를 알게 됩니다.
+- **연결 진단**: 연결 모니터는 사용자가 켜 둔 동안에만 5초마다 Cloudflare의 1.1.1.1에 ping을
+  보냅니다. 경로 추적은 사용자가 시작할 때 1.1.1.1까지의 경로를 확인하고, DNS 서버 비교는 사용자가
+  시작할 때 공개 DNS 서버(Cloudflare, Google, Quad9)에 널리 알려진 이름 다섯 개를 묻습니다.
+  이 서버들은 요청을 처리하는 과정에서 사용자의 공인 IP 주소를 알게 됩니다.
+- **네트워크 감사**: 사용자가 시작할 때, 평소 쓰는 DNS 서버에 이름 몇 개를 묻습니다. 나머지
+  점검은 공유기에만 묻습니다.
 - **보고서 이메일**: 사용자가 설정한 메일 서버로, 사용자가 설정한 일정에 따라서만 보냅니다.
   암호화된 연결로만 전송합니다.
-- 그 밖의 통신은 없습니다. 기기 스캔과 기기 이름 조회는 사용자의 네트워크 안에서만 이루어지며,
-  분석 데이터, 사용 통계, 오류 보고를 수집하지 않습니다.
+- 그 밖의 통신은 없습니다. 기기 스캔, 기기 이름 조회, 기기의 서비스 탐색은 사용자의 네트워크
+  안에서만 이루어지며, 분석 데이터, 사용 통계, 오류 보고를 수집하지 않습니다.
 
 ## 권한
 
@@ -53,6 +62,11 @@ account and sends nothing to its developer. This is everything the app handles.
   networks scanned most recently
 - Signal strength history, only of the networks this Mac was connected to and of those you chose on
   the Signal page (six at most), for the last 24 hours
+- The roaming log (when this Mac moved to another access point of the same network, and the
+  signal on both sides), the last 200 entries
+- If you switch the connection monitor on: the response times of the router and the internet
+  (last 24 hours) and the outages
+- The last result of the network audit, and the router's hardware address for each network
 - Survey measurements and floor plan images, speed test history, the activity log, settings
 - The SMTP password, if you use scheduled report email
 
@@ -63,10 +77,16 @@ files you export (PDF, CSV, JSON) are saved unencrypted in the folder you choose
 
 - **Speed test and public IP lookup**: contact Cloudflare's servers, only when you start them.
   Cloudflare sees your public IP address in the course of answering.
+- **Diagnostics**: the connection monitor pings Cloudflare's 1.1.1.1 every 5 seconds, only while
+  you have it switched on. The path trace follows the route to 1.1.1.1 when you start it, and the
+  name server comparison asks public name servers (Cloudflare, Google, Quad9) for five well-known
+  names when you start it. These servers see your public IP address in the course of answering.
+- **Network audit**: when you start it, asks the name server you normally use for a few names.
+  The other checks ask only your router.
 - **Report email**: goes to the mail server you set, only on the schedule you set, and only over
   an encrypted connection.
-- Nothing else. Device scans and device name lookups stay inside your network. No analytics,
-  usage statistics or crash reports are collected.
+- Nothing else. Device scans, device name lookups and the search for a device's services stay
+  inside your network. No analytics, usage statistics or crash reports are collected.
 
 ## Permissions
 

@@ -59,6 +59,40 @@ function ping(target: string, signal: AbortSignal, onProgress: (fraction: number
   })
 }
 
+/**
+ * Pings `target` for as long as `task` runs and returns both results: the latency under
+ * the load the task makes. The ping is ended with the task; what it measured until then
+ * is what counts.
+ */
+async function pingWhile<T>(target: string, task: () => Promise<T>): Promise<[T, PingStats | null]> {
+  const times: number[] = []
+  let answers = 0
+  let buffer = ''
+  // Five a second for longer than any transfer lasts; it is stopped well before.
+  const child = spawn('/sbin/ping', ['-n', '-c', '200', '-i', '0.2', '-W', '1000', target])
+  child.on('error', () => {})
+  child.stdout.setEncoding('utf8')
+  child.stdout.on('data', (chunk: string) => {
+    buffer += chunk
+    let newline: number
+    while ((newline = buffer.indexOf('\n')) >= 0) {
+      const line = buffer.slice(0, newline)
+      buffer = buffer.slice(newline + 1)
+      const time = line.match(/time=([\d.]+) ms/)
+      if (time) times.push(Number(time[1]))
+      if (time || /timeout/i.test(line)) answers++
+    }
+  })
+  const closed = new Promise<void>((resolve) => child.on('close', () => resolve()))
+  try {
+    const value = await task()
+    return [value, answers > 0 ? summarizePings(target, answers, times) : null]
+  } finally {
+    child.kill()
+    await closed
+  }
+}
+
 /** Tracks bytes moved after the warm-up and reports live throughput. */
 class Meter {
   private readonly start = Date.now()
@@ -272,12 +306,18 @@ export class QualityTester extends EventEmitter<{ progress: [QualityProgress] }>
       result.internet = await ping(INTERNET_TARGET, signal, (fraction) => report('internet', fraction))
       if (result.internet.received === 0) throw new Error('No answer from the internet')
     })
+    const loaded: NonNullable<QualityResult['loaded']> = { download: null, upload: null }
     await stage('download', async () => {
-      result.downloadMbps = await transfer(DOWNLOAD_STREAMS, signal, (f, mbps) => report('download', f, mbps), downloadOnce)
+      const [mbps, latency] = await pingWhile(INTERNET_TARGET, () => transfer(DOWNLOAD_STREAMS, signal, (f, rate) => report('download', f, rate), downloadOnce))
+      result.downloadMbps = mbps
+      loaded.download = latency
     })
     await stage('upload', async () => {
-      result.uploadMbps = await transfer(UPLOAD_STREAMS, signal, (f, mbps) => report('upload', f, mbps), uploadOnce)
+      const [mbps, latency] = await pingWhile(INTERNET_TARGET, () => transfer(UPLOAD_STREAMS, signal, (f, rate) => report('upload', f, rate), uploadOnce))
+      result.uploadMbps = mbps
+      loaded.upload = latency
     })
+    result.loaded = loaded
 
     this.history.update((history) => [result, ...history].slice(0, MAX_HISTORY))
     report('done', 1)
